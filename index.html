@@ -1,0 +1,3528 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Simulador y Editor CAD 2D de circuitos ópticos con trazado físico de rayos en tiempo real, modo oscuro y exportación a SVG, PNG 3x, JSON e index.html para GitHub Pages." />
+  <meta name="color-scheme" content="dark light" />
+  <title>Simulador y Editor de Circuito Óptico</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1120'/%3E%3Cpolygon points='16,6 26,24 6,24' fill='none' stroke='%2338bdf8' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cline x1='2' y1='17' x2='13' y2='15' stroke='%23ef4444' stroke-width='2.2' stroke-linecap='round'/%3E%3Cline x1='19' y1='15' x2='30' y2='11' stroke='%2322c55e' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='19' y1='17' x2='30' y2='19' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    /* =========================================================================
+       VARIABLES DE TEMA (MODO OSCURO POR DEFECTO Y MODO CLARO)
+       ========================================================================= */
+    :root {
+      --bg-app: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --bg-canvas: #ffffff;
+      --grid-major: #e2e8f0;
+      --grid-minor: #cbd5e1;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --accent-text: #1d4ed8;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #b91c1c;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.10);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.16);
+      --toast-bg: #0f172a;
+      --toast-text: #f8fafc;
+      --scroll-thumb: #cbd5e1;
+      --scroll-hover: #94a3b8;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #070b14;
+      --bg-panel: #0f172a;
+      --bg-subtle: #1e293b;
+      --bg-hover: #334155;
+      --bg-canvas: #070b14;
+      --grid-major: #131f35;
+      --grid-minor: #1e293b;
+      --border: #334155;
+      --border-soft: #1e293b;
+      --text-main: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.15);
+      --accent-border: rgba(56, 189, 248, 0.45);
+      --accent-text: #7dd3fc;
+      --danger-bg: rgba(239, 68, 68, 0.16);
+      --danger-border: rgba(248, 113, 113, 0.42);
+      --danger-text: #fca5a5;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.65);
+      --toast-bg: #1e293b;
+      --toast-text: #f8fafc;
+      --scroll-thumb: #334155;
+      --scroll-hover: #475569;
+    }
+
+    /* =========================================================================
+       RESET Y LAYOUT BASE (100% AUTÓNOMO, SIN DEPENDENCIAS EXTERNAS)
+       ========================================================================= */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    body { display: flex; flex-direction: column; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); }
+
+    button, input, select { font-family: inherit; color: inherit; }
+    input[type="text"], input[type="number"] { user-select: text; }
+    button { background: none; border: none; cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* =========================================================================
+       BARRA SUPERIOR
+       ========================================================================= */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+    .topbar-group { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 10px;
+      border-right: 1px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 12px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); line-height: 1.15; }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .icon-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+    .seg-control {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .seg-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.14s, color 0.14s;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text-main); }
+    .seg-btn.active {
+      background: var(--bg-panel);
+      color: var(--accent-text);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn {
+      padding: 5px 9px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .btn:hover { background: var(--bg-subtle); }
+    .btn.active-toggle {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    [data-theme="dark"] .btn-primary { color: #070b14; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .divider-v { width: 1px; height: 20px; background: var(--border-soft); margin: 0 2px; flex-shrink: 0; }
+
+    /* Menú Exportación */
+    .dropdown-wrap { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 278px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      padding: 6px 0;
+      z-index: 60;
+      font-size: 12px;
+    }
+    .dropdown-sec {
+      padding: 6px 12px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+    .dropdown-item {
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-main);
+      transition: background 0.12s;
+    }
+    .dropdown-item:hover { background: var(--bg-subtle); }
+    .dropdown-item.highlight {
+      color: var(--accent-text);
+      font-weight: 600;
+      background: var(--accent-soft);
+    }
+    .dropdown-sep { height: 1px; background: var(--border-soft); margin: 5px 0; }
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--accent-border);
+    }
+    .export-theme-row {
+      padding: 4px 12px 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .exp-th-btn {
+      padding: 5px 4px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .exp-th-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       ZONA PRINCIPAL Y PANELES
+       ========================================================================= */
+    .workspace { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+    .left-panel {
+      width: 254px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 20;
+    }
+    .search-box {
+      padding: 9px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+    }
+    .search-wrap { position: relative; }
+    .search-icon {
+      position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+      color: var(--text-dim); pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      padding: 6px 24px 6px 28px;
+      font-size: 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .search-clear {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      color: var(--text-dim); font-size: 12px; padding: 2px 4px;
+    }
+    .search-hint { font-size: 10px; color: var(--text-dim); margin-top: 5px; }
+
+    .palette-list {
+      flex: 1; overflow-y: auto; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .cat-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 8px; overflow: hidden; background: var(--bg-panel);
+    }
+    .cat-header {
+      width: 100%; padding: 7px 10px;
+      background: var(--bg-subtle);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 600; color: var(--text-main);
+    }
+    .cat-header:hover { background: var(--bg-hover); }
+    .cat-items { padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+    .palette-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 7px; border-radius: 6px;
+      border: 1px solid transparent; cursor: grab;
+      font-size: 11px; font-weight: 500; color: var(--text-main);
+    }
+    .palette-item:hover { background: var(--bg-subtle); border-color: var(--border); }
+    .palette-tag {
+      width: 44px; height: 20px; flex-shrink: 0; border-radius: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 700; color: var(--text-muted);
+    }
+    .palette-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* CENTRO: LIENZO + BARRA RÁPIDA DE SIMULACIÓN */
+    .center-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-canvas);
+    }
+    #canvas-svg {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .selectable-item { cursor: pointer; }
+    .selectable-item:hover .hover-ring { opacity: 0.45; }
+    .label-draggable { cursor: move; }
+    .rotate-handle { cursor: grab; }
+    .rotate-handle:active { cursor: grabbing; }
+    .resize-handle { cursor: nwse-resize; }
+    .panning-cursor { cursor: grab !important; }
+    .panning-active { cursor: grabbing !important; }
+
+    @keyframes photonFlow {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    .ray-flow-anim {
+      stroke-dasharray: 6 18;
+      animation: photonFlow 0.75s linear infinite;
+      pointer-events: none;
+    }
+
+    /* CONTROLES FLOTANTES DE ZOOM */
+    .floating-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: var(--shadow-md);
+      z-index: 15;
+      font-size: 11px;
+    }
+    .float-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+    }
+    .float-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .float-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent-border);
+      font-weight: 600;
+    }
+    .float-sq {
+      width: 26px; height: 26px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; color: var(--text-main);
+    }
+    .float-sq:hover { background: var(--bg-subtle); }
+    .zoom-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; color: var(--text-muted); width: 40px; text-align: center;
+    }
+
+    /* BARRA RÁPIDA DE SIMULACIÓN (LÁSERES, FLIPS, CUBO, DETECTORES EN VIVO) */
+    .sim-dock {
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      z-index: 22;
+      max-height: 118px;
+      overflow-y: auto;
+    }
+    .dock-sec {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .dock-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      margin-right: 2px;
+    }
+    .pill-btn {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s;
+    }
+    .pill-btn:hover { border-color: var(--text-muted); color: var(--text-main); }
+    .pill-btn.on {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent-soft);
+    }
+    .led-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #475569;
+      flex-shrink: 0;
+      transition: box-shadow 0.15s, background 0.15s;
+    }
+    .det-chip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .det-chip.lit {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border-color: var(--accent);
+    }
+    .det-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* PANEL DERECHO (INSPECTOR FÍSICO) */
+    .right-panel {
+      width: 298px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 13px;
+      z-index: 20;
+    }
+    .insp-wrap { display: flex; flex-direction: column; gap: 11px; }
+    .insp-head { display: flex; align-items: center; justify-content: space-between; }
+    .insp-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--accent-text);
+    }
+    .insp-hint {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 7px;
+      padding: 7px 9px;
+    }
+    .insp-field { display: flex; flex-direction: column; gap: 5px; }
+    .insp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .insp-label { font-size: 11.5px; font-weight: 500; color: var(--text-main); }
+    .insp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--text-dim); }
+    .insp-input, .insp-select {
+      width: 100%; padding: 6px 8px; font-size: 12px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: 7px; color: var(--text-main); outline: none;
+    }
+    .insp-input:focus, .insp-select:focus { border-color: var(--accent); }
+    .insp-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .insp-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .insp-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .chip-btn {
+      padding: 5px 4px; font-size: 11px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--bg-subtle);
+      color: var(--text-muted); text-align: center;
+    }
+    .chip-btn:hover { background: var(--bg-hover); color: var(--text-main); }
+    .chip-btn.active {
+      background: var(--accent-soft); border-color: var(--accent);
+      color: var(--accent-text); font-weight: 600;
+    }
+    .insp-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .insp-color {
+      width: 100%; height: 28px; border: 1px solid var(--border);
+      border-radius: 6px; background: transparent; cursor: pointer;
+    }
+    .insp-box {
+      padding: 9px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .insp-actions {
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .btn-danger {
+      padding: 7px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text);
+    }
+    .btn-soft {
+      padding: 7px 10px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-main);
+    }
+    .empty-card {
+      padding: 12px; border-radius: 9px; background: var(--bg-subtle);
+      border: 1px solid var(--border-soft); font-size: 12px; color: var(--text-muted); line-height: 1.5;
+    }
+
+    /* BARRA DE ESTADO Y TOAST */
+    .statusbar {
+      height: 26px; flex-shrink: 0;
+      background: var(--bg-subtle); border-top: 1px solid var(--border);
+      padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 10.5px; color: var(--text-dim); z-index: 20;
+    }
+    .statusbar b { color: var(--text-muted); font-weight: 600; }
+    .coords { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: 10px; flex-shrink: 0; }
+
+    .toast {
+      position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
+      background: var(--toast-bg); color: var(--toast-text);
+      border: 1px solid var(--border); font-size: 12px; font-weight: 500;
+      padding: 8px 16px; border-radius: 10px; box-shadow: var(--shadow-lg);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 80;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 1024px) {
+      .hide-md { display: none !important; }
+      .left-panel { width: 224px; }
+      .right-panel { width: 264px; }
+    }
+    @media (max-width: 720px) {
+      .hide-sm { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <button id="btn-toggle-left" class="icon-btn" title="Mostrar/ocultar biblioteca de componentes">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="12,3 21,19 3,19"/>
+            <line x1="1" y1="13" x2="9" y2="12"/>
+            <line x1="15" y1="12" x2="23" y2="9"/>
+          </svg>
+        </div>
+        <div class="hide-sm">
+          <div class="brand-title">Simulador Óptico 2D</div>
+          <div class="brand-sub">Ray-Tracing Físico</div>
+        </div>
+      </div>
+
+      <!-- Deshacer / Rehacer -->
+      <button id="btn-undo" class="icon-btn" title="Deshacer (Ctrl+Z)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button id="btn-redo" class="icon-btn" title="Rehacer (Ctrl+Y)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+      </button>
+
+      <div class="divider-v hide-sm"></div>
+
+      <!-- Opciones de simulación -->
+      <div class="seg-control">
+        <button id="btn-bundle-1" class="seg-btn active" title="1 rayo central por fuente">1 rayo</button>
+        <button id="btn-bundle-3" class="seg-btn" title="Haz de 3 rayos paralelos (muestra enfoque de lentes y recorte de aperturas)">3 rayos</button>
+      </div>
+
+      <button id="btn-toggle-flow" class="btn active-toggle hide-sm" title="Animar dirección de propagación">Flujo</button>
+      <button id="btn-toggle-sep" class="btn active-toggle hide-md" title="Separar visualmente haces colineales de distinta longitud de onda">Separar λ</button>
+      <button id="btn-toggle-badges" class="btn active-toggle hide-md" title="Mostrar lectura de potencia en detectores">Potencias</button>
+    </div>
+
+    <div class="topbar-group">
+      <!-- Toggle Modo Oscuro / Claro -->
+      <button id="btn-theme-toggle" class="icon-btn" title="Cambiar entre Modo Oscuro y Modo Claro">
+        <svg id="icon-moon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+
+      <button id="btn-new-empty" class="btn hide-md" title="Nuevo lienzo vacío">Nuevo vacío</button>
+      <button id="btn-restore-orig" class="btn hide-sm" title="Restaurar el circuito original">Restaurar</button>
+
+      <!-- Menú Exportar / Archivo -->
+      <div class="dropdown-wrap">
+        <button id="btn-export-menu" class="btn btn-primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Exportar</span>
+        </button>
+
+        <div id="export-dropdown" class="dropdown-menu hidden">
+          <div class="dropdown-sec">Despliegue Web</div>
+          <button id="act-export-html" class="dropdown-item highlight">
+            <span>Descargar index.html</span>
+            <span class="badge">GitHub Pages</span>
+          </button>
+
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-sec">Fondo al exportar SVG / PNG</div>
+          <div class="export-theme-row" id="export-theme-row">
+            <button data-exptheme="dark" class="exp-th-btn active">Oscuro</button>
+            <button data-exptheme="light" class="exp-th-btn">Claro</button>
+            <button data-exptheme="transparent" class="exp-th-btn">Transp.</button>
+          </div>
+
+          <button id="act-export-svg" class="dropdown-item">
+            <span>Descargar SVG vectorial</span>
+            <span class="badge">Capas</span>
+          </button>
+          <button id="act-copy-svg" class="dropdown-item">
+            <span>Copiar SVG al portapapeles</span>
+          </button>
+          <button id="act-export-png" class="dropdown-item">
+            <span>Descargar PNG 3x (alta res.)</span>
+          </button>
+
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-sec">Proyecto Editable</div>
+          <button id="act-save-json" class="dropdown-item"><span>Guardar proyecto (.json)</span></button>
+          <button id="act-load-json" class="dropdown-item"><span>Cargar proyecto (.json)</span></button>
+        </div>
+        <input type="file" id="input-load-json" accept=".json" class="hidden" />
+      </div>
+
+      <button id="btn-toggle-right" class="icon-btn" title="Mostrar/ocultar inspector de propiedades">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ZONA PRINCIPAL -->
+  <div class="workspace">
+    <!-- PANEL IZQUIERDO: BIBLIOTECA DE 8 CATEGORÍAS -->
+    <aside id="left-panel" class="left-panel">
+      <div class="search-box">
+        <div class="search-wrap">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="palette-search" class="search-input" type="text" placeholder="Buscar (láser, prisma, PBS...)" />
+          <button id="palette-search-clear" class="search-clear hidden">✕</button>
+        </div>
+        <div class="search-hint">Clic para insertar o arrastrá al lienzo</div>
+      </div>
+      <div id="palette-categories" class="palette-list"></div>
+    </aside>
+
+    <!-- COLUMNA CENTRAL: LIENZO + BARRA RÁPIDA DE SIMULACIÓN -->
+    <div class="center-col">
+      <main id="canvas-container" class="canvas-container">
+        <svg id="canvas-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="optical-grid-small" width="20" height="20" patternUnits="userSpaceOnUse">
+              <circle cx="0" cy="0" r="0.7" fill="var(--grid-minor)" />
+            </pattern>
+            <pattern id="optical-grid" width="100" height="100" patternUnits="userSpaceOnUse">
+              <rect width="100" height="100" fill="url(#optical-grid-small)" />
+              <path d="M 100 0 L 0 0 0 100" fill="none" stroke="var(--grid-major)" stroke-width="0.9" />
+            </pattern>
+            <filter id="laser-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <rect id="grid-rect" x="-6000" y="-6000" width="14000" height="14000" fill="url(#optical-grid)" pointer-events="none" />
+
+          <g id="layer-zones"></g>
+          <g id="layer-rays"></g>
+          <g id="layer-components"></g>
+          <g id="layer-labels"></g>
+          <g id="layer-overlay"></g>
+        </svg>
+
+        <!-- Controles flotantes de vista -->
+        <div class="floating-controls">
+          <button id="float-grid" class="float-btn active" title="Mostrar/ocultar grilla">Grilla</button>
+          <button id="float-snap" class="float-btn active" title="Ajustar a grilla 10px (Shift desactiva)">Snap</button>
+          <div class="divider-v"></div>
+          <button id="float-fit" class="float-btn active" title="Encuadrar circuito (F)">Encuadrar</button>
+          <button id="float-zoom-out" class="float-sq" title="Alejar">−</button>
+          <span id="zoom-label" class="zoom-readout">100%</span>
+          <button id="float-zoom-in" class="float-sq" title="Acercar">+</button>
+        </div>
+      </main>
+
+      <!-- BARRA RÁPIDA DE SIMULACIÓN -->
+      <section id="sim-dock" class="sim-dock"></section>
+    </div>
+
+    <!-- PANEL DERECHO: INSPECTOR FÍSICO -->
+    <aside id="right-panel" class="right-panel hidden">
+      <div id="inspector-content" class="insp-wrap"></div>
+    </aside>
+  </div>
+
+  <!-- BARRA INFERIOR -->
+  <footer class="statusbar">
+    <span><b>Doble clic</b> en láser/flip/shutter/AOM/cubo para conmutar · Arrastrá el <b>aro azul</b> para rotar · <b>R</b> rotar 45° · <b>F</b> encuadrar · <b>Ctrl+D</b> duplicar · <b>Supr</b> eliminar</span>
+    <span id="coords-badge" class="coords">X: 0, Y: 0</span>
+  </footer>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">Mensaje</div>
+
+  <script>
+    // Captura limpia del documento para descarga directa de index.html (GitHub Pages)
+    const PRISTINE_INDEX_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+    (function () {
+      'use strict';
+
+      const STORAGE_THEME_KEY = 'optical_sim_theme_v2';
+      const STORAGE_STATE_KEY = 'optical_sim_state_v3';
+
+      // =========================================================================
+      // 1. UTILIDADES DE COLORES ESPECTRALES (nm -> HEX), GEOMETRÍA Y POLARIZACIÓN (JONES)
+      // =========================================================================
+      function wavelengthToHex(nm) {
+        const w = Number(nm);
+        if (w < 425) return '#8b5cf6'; // 405 nm UV-Violeta
+        if (w < 465) return '#3b82f6'; // 450 nm Azul
+        if (w < 505) return '#06b6d4'; // 488 nm Cian
+        if (w < 560) return '#22c55e'; // 532 nm Verde
+        if (w < 610) return '#f59e0b'; // 594 nm Ámbar
+        if (w < 670) return '#ef4444'; // 637 nm Rojo
+        if (w < 760) return '#dc2626'; // 700-750 nm Rojo profundo
+        if (w < 850) return '#e11d48'; // 785-808 nm NIR
+        if (w < 1000) return '#ec4899'; // 980 nm NIR
+        return '#a855f7'; // 1064 nm IR
+      }
+
+      function isInfrared(nm) { return Number(nm) >= 760; }
+      function deg2rad(d) { return (d * Math.PI) / 180; }
+      function rad2deg(r) { return (r * 180) / Math.PI; }
+      function normAngle(d) { return ((d % 360) + 360) % 360; }
+
+      // Dispersión de Cauchy centrada en la línea D del sodio (587.6 nm):
+      // n(587.6 nm) = baseN, con dispersión visible realista para prismas
+      function cauchyN(nm, baseN = 1.50) {
+        const lamUm = Math.max(0.35, Number(nm) / 1000);
+        const refTerm = 1 / (0.5876 * 0.5876);
+        return Math.max(1.05, Number(baseN) + 0.016 * (1 / (lamUm * lamUm) - refTerm));
+      }
+
+      // --- Cálculo exacto de polarización mediante vectores de Jones ---
+      // Un estado de polarización es 'unpol' o un vector normalizado { ex: [re, im], ey: [re, im] }
+      // donde x = polarización P (0°, en el plano) e y = polarización S (90°, perpendicular al plano).
+      function polToJones(pol) {
+        if (pol === 'unpol' || pol === null || pol === undefined) return null;
+        if (typeof pol === 'object' && Array.isArray(pol.ex) && Array.isArray(pol.ey)) return pol;
+        if (pol === 'circ') {
+          const s = Math.SQRT1_2;
+          return { ex: [s, 0], ey: [0, s] };
+        }
+        const a = deg2rad(Number(pol) || 0);
+        return { ex: [Math.cos(a), 0], ey: [Math.sin(a), 0] };
+      }
+
+      function cMul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+      function cAdd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+      function cAbs2(a) { return a[0] * a[0] + a[1] * a[1]; }
+
+      function normalizeJones(ex, ey) {
+        const n = Math.sqrt(cAbs2(ex) + cAbs2(ey));
+        if (n < 1e-12) return null;
+        return { ex: [ex[0] / n, ex[1] / n], ey: [ey[0] / n, ey[1] / n] };
+      }
+
+      function applyHWP(pol, axisDeg) {
+        const j = polToJones(pol);
+        if (!j) return 'unpol';
+        const c2 = Math.cos(deg2rad(2 * axisDeg));
+        const s2 = Math.sin(deg2rad(2 * axisDeg));
+        const ex = [c2 * j.ex[0] + s2 * j.ey[0], c2 * j.ex[1] + s2 * j.ey[1]];
+        const ey = [s2 * j.ex[0] - c2 * j.ey[0], s2 * j.ex[1] - c2 * j.ey[1]];
+        return normalizeJones(ex, ey) || 'unpol';
+      }
+
+      function applyQWP(pol, axisDeg) {
+        const j = polToJones(pol);
+        if (!j) return 'unpol';
+        const a = deg2rad(axisDeg);
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const j11 = [ca * ca, sa * sa];
+        const j22 = [sa * sa, ca * ca];
+        const j12 = [sa * ca, -sa * ca];
+        const ex = cAdd(cMul(j11, j.ex), cMul(j12, j.ey));
+        const ey = cAdd(cMul(j12, j.ex), cMul(j22, j.ey));
+        return normalizeJones(ex, ey) || 'unpol';
+      }
+
+      function applyLinearPolarizer(pol, axisDeg) {
+        const a = deg2rad(axisDeg);
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const outPol = { ex: [ca, 0], ey: [sa, 0] };
+        const j = polToJones(pol);
+        if (!j) return { T: 0.5, pol: outPol };
+        const amp = [j.ex[0] * ca + j.ey[0] * sa, j.ex[1] * ca + j.ey[1] * sa];
+        return { T: cAbs2(amp), pol: outPol };
+      }
+
+      function applyPBS(pol) {
+        const j = polToJones(pol);
+        if (!j) return { fracP: 0.5, fracS: 0.5 };
+        return { fracP: cAbs2(j.ex), fracS: cAbs2(j.ey) };
+      }
+
+      function describePol(pol) {
+        const j = polToJones(pol);
+        if (!j) return 'No pol.';
+        const s1 = cAbs2(j.ex) - cAbs2(j.ey);
+        // ex* · ey = (exR - i exI)(eyR + i eyI)
+        const re = j.ex[0] * j.ey[0] + j.ex[1] * j.ey[1];
+        const im = j.ex[0] * j.ey[1] - j.ex[1] * j.ey[0];
+        const s2 = 2 * re;
+        const s3 = 2 * im;
+        if (Math.abs(s3) > 0.92) return s3 > 0 ? 'Circular D' : 'Circular I';
+        if (Math.abs(s3) < 0.08) {
+          const ang = ((0.5 * rad2deg(Math.atan2(s2, s1))) % 180 + 180) % 180;
+          return `Lineal ${Math.round(ang)}°`;
+        }
+        return 'Elíptica';
+      }
+
+      // =========================================================================
+      // 2. DESCRIPCIONES FÍSICAS Y CATÁLOGO COMPLETO (8 CATEGORÍAS A-H)
+      // =========================================================================
+      const COMPONENT_HINTS = {
+        laser: 'Emite un haz colimado monocromático con λ, potencia y polarización configurables.',
+        multi_laser: 'Emite 3 líneas láser colineales independientes (activables por canal).',
+        fiber: 'Salida colimada desde fibra óptica (ideal para acoplar NIR / 808 nm).',
+        led: 'Fuente divergente de banda ancha (emite 450, 532 y 635 nm en abanico).',
+        mirror: 'Refleja según la ley de reflexión (θi = θr) con reflectividad ajustable.',
+        flip_mirror: 'Espejo abatible: en IN refleja el haz; en OUT deja pasar libremente (doble clic).',
+        concave_mirror: 'Espejo esférico cóncavo de focal f (radio R = 2f). Enfoca haces paralelos.',
+        galvo: 'Espejo escáner galvanométrico; activá la oscilación para barrer el haz en vivo.',
+        retroreflector: 'Retrorreflector de esquina: devuelve el haz antiparalelo desplazado simétricamente.',
+        grating: 'Red de difracción reflectiva: separa órdenes m = 0, +1 y −1 según d·(sin θm + sin θi) = mλ.',
+        prism_90: 'Prisma recto de 90°: desvía el haz por reflexión interna total (TIR) y Snell.',
+        prism_60: 'Prisma equilátero dispersivo: refracta y separa colores por dispersión de Cauchy.',
+        bs: 'Divisor de haz no polarizante: divide la potencia según relación R / T.',
+        pbs: 'Cubo divisor polarizador: transmite polarización P (0°) y refleja S (90°).',
+        dichroic: 'Espejo dicroico: en Shortpass transmite λ < λc y refleja λ ≥ λc (inverso en Longpass).',
+        filter_bp: 'Filtro pasabanda: solo transmite longitudes de onda dentro de λ0 ± Δλ/2.',
+        filter_lp: 'Filtro pasa-largo: transmite λ ≥ λc y bloquea longitudes de onda menores.',
+        filter_sp: 'Filtro pasa-corto: transmite λ ≤ λc y bloquea longitudes de onda mayores.',
+        filter_notch: 'Filtro Notch: bloquea la banda estrecha λ0 ± Δλ/2 y transmite el resto.',
+        filter_nd: 'Atenuador neutro: reduce la potencia en factor T = 10^(−OD) para toda λ.',
+        lens_conv: 'Lente convergente delgada (+f): enfoca haces colimados a distancia f.',
+        lens_div: 'Lente divergente delgada (−f): diverge haces paralelos desde el foco virtual.',
+        lens_achromat: 'Doblete acromático (+f): enfoca múltiples longitudes de onda en un mismo plano.',
+        objective: 'Objetivo de microscopio de focal corta (+f) para enfoque de alta NA.',
+        beam_expander: 'Telescopio expansor/reductor: escala el ancho por M y la divergencia por 1/M.',
+        polarizer: 'Polarizador lineal (Ley de Malus): transmite cos²(θ − α) y fija polarización en α.',
+        hwp: 'Lámina de media onda (λ/2): rota polarización lineal θ → 2α − θ sin pérdida.',
+        qwp: 'Lámina de cuarto de onda (λ/4): convierte lineal a ±45° en circular (doble paso actúa como λ/2).',
+        shutter: 'Obturador mecánico: bloquea o deja pasar el haz (doble clic para conmutar).',
+        faraday: 'Aislador óptico de Faraday: transmite solo en sentido de la flecha y bloquea retornos.',
+        aom: 'Modulador acusto-óptico: difracta parte de la potencia al orden +1 con ángulo configurable.',
+        iris: 'Diafragma circular: recorta rayos periféricos fuera de la apertura (visible en 3 rayos).',
+        pinhole: 'Estenopo / filtro espacial: deja pasar solo el foco central.',
+        slit: 'Rendija de entrada: limita el ancho del haz hacia el espectrómetro.',
+        beam_dump: 'Trampa de haz: absorbe completamente la radiación incidente.',
+        sample: 'Muestra óptica: transmite, refleja y opcionalmente emite fluorescencia (Stokes-shifted).',
+        cube: 'Cubo óptico / puerto de muestra: divide o redirige el haz manteniendo el perfil del haz.',
+        pd: 'Fotodiodo: mide potencia incidente por longitud de onda y polarización en tiempo real.',
+        camera: 'Cámara CCD/CMOS: registra la luz incidente en su cara frontal.',
+        spectrometer: 'Espectrómetro: analiza la distribución espectral (nm y mW) incidente.',
+        apd: 'Fotodiodo de avalancha / SPAD de alta sensibilidad.',
+        powermeter: 'Medidor de potencia óptica calibrado en mW.',
+        wfs: 'Sensor de frente de onda (QWLSI / Shack-Hartmann).',
+        text: 'Anotación libre de texto sobre el diagrama.'
+      };
+
+      const CATALOG = [
+        {
+          id: 'cat_sources', name: 'A. Fuentes de Luz', open: true,
+          items: [
+            { type: 'laser', name: 'Láser monocromático', tag: 'LASER', def: { angle: 0, length: 56, label: 'Láser', labelDx: 0, labelDy: -28, on: true, wavelength: 532, power: 20, pol: 'unpol' } },
+            { type: 'multi_laser', name: 'Láser Multi-λ (3 líneas)', tag: 'MULTI', def: { angle: 0, length: 62, label: 'Láseres', labelDx: 0, labelDy: -30, channels: [{ nm: 532, on: true, power: 20 }, { nm: 594, on: true, power: 20 }, { nm: 637, on: true, power: 20 }], pol: 'unpol' } },
+            { type: 'fiber', name: 'Acoplador / Fibra Láser', tag: 'FIB', def: { angle: 0, length: 36, label: 'FIB', labelDx: 0, labelDy: -24, on: true, wavelength: 808, power: 30, pol: 'unpol' } },
+            { type: 'led', name: 'LED / Fuente Banda Ancha', tag: 'LED', def: { angle: 0, length: 38, label: 'LED', labelDx: 0, labelDy: -28, on: true, power: 15, divergence: 14 } }
+          ]
+        },
+        {
+          id: 'cat_mirrors', name: 'B. Espejos y Reflexión', open: true,
+          items: [
+            { type: 'mirror', name: 'Espejo plano', tag: 'M', def: { angle: 135, length: 50, label: 'M', labelDx: 0, labelDy: -30, reflectivity: 99 } },
+            { type: 'flip_mirror', name: 'Espejo Flip / Removible', tag: "M'", def: { angle: 135, length: 50, label: "M'", labelDx: 0, labelDy: -30, state: 'in', reflectivity: 99 } },
+            { type: 'concave_mirror', name: 'Espejo cóncavo', tag: 'CM', def: { angle: 90, length: 60, label: 'CM', labelDx: 0, labelDy: -38, focal: 120 } },
+            { type: 'galvo', name: 'Espejo Galvo / Escáner', tag: 'GALVO', def: { angle: 135, length: 48, label: 'GALVO', labelDx: 0, labelDy: -32, oscillate: false, oscAmp: 12, baseAngle: 135 } },
+            { type: 'retroreflector', name: 'Retrorreflector', tag: 'RR', def: { angle: 90, length: 46, label: 'RR', labelDx: 0, labelDy: -32 } },
+            { type: 'grating', name: 'Red de difracción', tag: 'G', def: { angle: 90, length: 52, label: 'G', labelDx: 0, labelDy: -32, pitch: 1600 } },
+            { type: 'prism_90', name: 'Prisma 90° (Snell/TIR)', tag: 'P90', def: { angle: 0, length: 52, label: 'P90', labelDx: 0, labelDy: -36, ior: 1.52 } },
+            { type: 'prism_60', name: 'Prisma dispersivo 60°', tag: 'P60', def: { angle: 0, length: 58, label: 'P60', labelDx: 0, labelDy: -38, ior: 1.46 } }
+          ]
+        },
+        {
+          id: 'cat_splitters', name: 'C. Divisores y Filtros', open: true,
+          items: [
+            { type: 'bs', name: 'Beamsplitter plano (R/T)', tag: 'BS', def: { angle: 45, length: 50, label: 'BS 50/50', labelDx: 42, labelDy: 0, R: 50 } },
+            { type: 'pbs', name: 'Cubo Polarizador (PBS)', tag: 'PBS', def: { angle: 0, length: 46, label: 'PBS', labelDx: 0, labelDy: -34 } },
+            { type: 'dichroic', name: 'Espejo Dicroico (SP/LP)', tag: 'DM', def: { angle: 45, length: 50, label: 'DM', labelDx: 42, labelDy: 0, mode: 'sp', cutoff: 615 } },
+            { type: 'filter_bp', name: 'Filtro Pasabanda (BP)', tag: 'BP', def: { angle: 90, length: 48, label: 'BP 532', labelDx: 0, labelDy: -32, center: 532, bw: 25 } },
+            { type: 'filter_lp', name: 'Filtro Pasa-Largo (LP)', tag: 'LP', def: { angle: 90, length: 48, label: 'LP 600', labelDx: 0, labelDy: -32, cutoff: 600 } },
+            { type: 'filter_sp', name: 'Filtro Pasa-Corto (SP)', tag: 'SP', def: { angle: 90, length: 48, label: 'SP 750', labelDx: 0, labelDy: -32, cutoff: 750 } },
+            { type: 'filter_notch', name: 'Filtro Notch', tag: 'NF', def: { angle: 90, length: 48, label: 'NF 532', labelDx: 0, labelDy: -32, center: 532, bw: 20 } },
+            { type: 'filter_nd', name: 'Filtro Densidad Neutra', tag: 'ND', def: { angle: 90, length: 48, label: 'ND 0.5', labelDx: 0, labelDy: -32, od: 0.5 } }
+          ]
+        },
+        {
+          id: 'cat_lenses', name: 'D. Lentes y Enfoque', open: false,
+          items: [
+            { type: 'lens_conv', name: 'Lente convergente (+f)', tag: 'L+', def: { angle: 90, length: 58, label: 'L', labelDx: 0, labelDy: -38, focal: 120 } },
+            { type: 'lens_div', name: 'Lente divergente (−f)', tag: 'L-', def: { angle: 90, length: 58, label: 'L-', labelDx: 0, labelDy: -38, focal: -120 } },
+            { type: 'lens_achromat', name: 'Doblete acromático', tag: 'AC', def: { angle: 90, length: 58, label: 'AC', labelDx: 0, labelDy: -38, focal: 150 } },
+            { type: 'objective', name: 'Objetivo microscopio', tag: 'OBJ', def: { angle: 90, length: 48, label: 'OBJ', labelDx: 0, labelDy: -34, focal: 55 } },
+            { type: 'beam_expander', name: 'Expansor de haz', tag: 'BE', def: { angle: 90, length: 56, label: 'BE 2x', labelDx: 0, labelDy: -36, mag: 2 } }
+          ]
+        },
+        {
+          id: 'cat_pol', name: 'E. Polarización y Modulación', open: false,
+          items: [
+            { type: 'polarizer', name: 'Polarizador lineal', tag: 'POL', def: { angle: 90, length: 48, label: 'POL', labelDx: 0, labelDy: -32, axis: 0 } },
+            { type: 'hwp', name: 'Lámina λ/2 (HWP)', tag: 'λ/2', def: { angle: 90, length: 48, label: 'λ/2', labelDx: 0, labelDy: -32, axis: 45 } },
+            { type: 'qwp', name: 'Lámina λ/4 (QWP)', tag: 'λ/4', def: { angle: 90, length: 48, label: 'λ/4', labelDx: 0, labelDy: -32, axis: 45 } },
+            { type: 'shutter', name: 'Obturador / Shutter', tag: 'SH', def: { angle: 90, length: 48, label: 'SH', labelDx: 0, labelDy: -32, open: true } },
+            { type: 'faraday', name: 'Aislador de Faraday', tag: 'OI', def: { angle: 0, length: 46, label: 'OI', labelDx: 0, labelDy: -30 } },
+            { type: 'aom', name: 'Modulador AOM', tag: 'AOM', def: { angle: 90, length: 50, label: 'AOM', labelDx: 0, labelDy: -32, active: true, deflectDeg: 14, eff: 60 } }
+          ]
+        },
+        {
+          id: 'cat_apertures', name: 'F. Aperturas y Mecánica', open: false,
+          items: [
+            { type: 'iris', name: 'Iris / Diafragma', tag: 'IRIS', def: { angle: 90, length: 54, label: 'Iris', labelDx: 0, labelDy: -34, aperture: 22 } },
+            { type: 'pinhole', name: 'Pinhole / Estenopo', tag: 'PH', def: { angle: 90, length: 52, label: 'PH', labelDx: 0, labelDy: -34, aperture: 10 } },
+            { type: 'slit', name: 'Rendija / Slit', tag: 'SLIT', def: { angle: 90, length: 52, label: 'Rendija', labelDx: 0, labelDy: -34, aperture: 18 } },
+            { type: 'beam_dump', name: 'Beam Dump / Trampa', tag: 'DUMP', def: { angle: 90, length: 44, label: 'Dump', labelDx: 0, labelDy: -30 } },
+            { type: 'sample', name: 'Muestra / Fluorescencia', tag: 'Muestra', def: { angle: 90, length: 52, label: 'Muestra', labelDx: 0, labelDy: -34, trans: 50, refl: 20, fluor: true, fluorNm: 637, fluorMode: 'both' } },
+            { type: 'cube', name: 'Cubo Óptico / Puerto', tag: 'CUBO', def: { angle: 0, length: 56, label: 'CUBO', labelDx: 0, labelDy: 46, mode: 'split' } }
+          ]
+        },
+        {
+          id: 'cat_detectors', name: 'G. Detectores (En Vivo)', open: true,
+          items: [
+            { type: 'pd', name: 'Fotodiodo (PD)', tag: 'PD', def: { angle: 180, length: 46, label: 'PD', labelDx: 0, labelDy: -36 } },
+            { type: 'camera', name: 'Cámara CCD / WF / CAN', tag: 'CAM', def: { angle: 180, length: 52, label: 'CAM', labelDx: 44, labelDy: 0 } },
+            { type: 'spectrometer', name: 'Espectrómetro (ESP)', tag: 'ESP', def: { angle: 180, length: 54, label: 'ESP', labelDx: 46, labelDy: 0 } },
+            { type: 'apd', name: 'APD / SPAD / PMT', tag: 'APD', def: { angle: 180, length: 46, label: 'APD', labelDx: 0, labelDy: -34 } },
+            { type: 'powermeter', name: 'Medidor de Potencia', tag: 'PM', def: { angle: 180, length: 46, label: 'PM', labelDx: 0, labelDy: -34 } },
+            { type: 'wfs', name: 'Sensor Frente de Onda', tag: 'WFS', def: { angle: 180, length: 48, label: 'WFS', labelDx: 0, labelDy: -36 } }
+          ]
+        },
+        {
+          id: 'cat_org', name: 'H. Organización', open: false,
+          items: [
+            { type: 'zone', name: 'Zona de agrupación', tag: 'ZONA', special: 'zone' },
+            { type: 'text', name: 'Etiqueta de texto', tag: 'TEXTO', def: { angle: 0, length: 70, label: 'Anotación', labelDx: 0, labelDy: 0 } }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 3. CIRCUITO PRE-CARGADO (ALINEADO Y SIN REFLEXIONES PARÁSITAS DE 808 nm)
+      // =========================================================================
+      function getInitialState() {
+        return {
+          sim: { bundle: 1, flow: true, separateLambda: true, showBadges: true },
+          zones: [],
+          components: [
+            // Fuentes
+            {
+              id: 'c_lasers', type: 'multi_laser', x: 120, y: 480, angle: 0, length: 64,
+              label: 'láseres', labelDx: 0, labelDy: -32, showLabel: true,
+              channels: [
+                { nm: 532, on: true, power: 20 },
+                { nm: 594, on: true, power: 20 },
+                { nm: 637, on: true, power: 20 }
+              ],
+              pol: 'unpol'
+            },
+            {
+              id: 'c_fib', type: 'fiber', x: 120, y: 580, angle: 0, length: 38,
+              label: 'FIB', labelDx: 0, labelDy: -26, showLabel: true,
+              on: true, wavelength: 808, power: 30, pol: 'unpol'
+            },
+
+            // Columna principal izquierda (x=360) y rama 808 (x=250 para evitar crosstalk con DM en x=220)
+            { id: 'c_bs8020', type: 'bs', x: 360, y: 480, angle: 45, length: 52, label: 'BS 80/20', labelDx: 44, labelDy: -22, showLabel: true, R: 20 },
+            { id: 'c_dump', type: 'beam_dump', x: 450, y: 480, angle: 90, length: 42, label: 'Dump', labelDx: 0, labelDy: -28, showLabel: true },
+            { id: 'c_bs808', type: 'bs', x: 250, y: 580, angle: 45, length: 50, label: 'BS 808', labelDx: 36, labelDy: -28, showLabel: true, R: 10 },
+            { id: 'c_pd808', type: 'pd', x: 250, y: 700, angle: 270, length: 46, label: 'PD 808', labelDx: 0, labelDy: 42, showLabel: true },
+            { id: 'c_dm808', type: 'dichroic', x: 360, y: 580, angle: 45, length: 52, label: 'DM 808', labelDx: 48, labelDy: -18, showLabel: true, mode: 'sp', cutoff: 750 },
+            { id: 'c_cubo', type: 'cube', x: 360, y: 760, angle: 0, length: 58, label: 'CUBO', labelDx: 0, labelDy: 48, showLabel: true, mode: 'split' },
+
+            // Rama superior izquierda (monitoreo PD 637 y PD 532/594)
+            { id: 'c_flip', type: 'flip_mirror', x: 360, y: 400, angle: 135, length: 52, label: 'FLIP', labelDx: -42, labelDy: 0, showLabel: true, state: 'out', reflectivity: 99 },
+            { id: 'c_bs', type: 'bs', x: 360, y: 250, angle: 45, length: 52, label: 'BS', labelDx: 34, labelDy: 0, showLabel: true, R: 90 },
+            { id: 'c_dm', type: 'dichroic', x: 220, y: 250, angle: 45, length: 52, label: 'DM', labelDx: 0, labelDy: 34, showLabel: true, mode: 'sp', cutoff: 615 },
+            { id: 'c_pd637', type: 'pd', x: 220, y: 130, angle: 90, length: 46, label: 'PD 637', labelDx: 0, labelDy: -38, showLabel: true },
+            { id: 'c_pd532', type: 'pd', x: 120, y: 250, angle: 0, length: 46, label: 'PD 532/594', labelDx: 0, labelDy: -38, showLabel: true },
+
+            // Ramas derechas de detección (WF, CAN, ESP)
+            { id: 'c_mp1', type: 'flip_mirror', x: 540, y: 760, angle: 315, length: 52, label: "M'1", labelDx: 0, labelDy: 38, showLabel: true, state: 'in', reflectivity: 99 },
+            { id: 'c_mpmid', type: 'flip_mirror', x: 540, y: 400, angle: 135, length: 52, label: "M'mid", labelDx: -32, labelDy: -22, showLabel: true, state: 'out', reflectivity: 99 },
+            { id: 'c_m1', type: 'mirror', x: 540, y: 110, angle: 135, length: 52, label: 'M1', labelDx: 0, labelDy: -34, showLabel: true, reflectivity: 99 },
+            { id: 'c_lwf', type: 'lens_conv', x: 960, y: 110, angle: 90, length: 58, label: 'Lente WF', labelDx: 0, labelDy: -40, showLabel: true, focal: 120 },
+            { id: 'c_wf', type: 'camera', x: 1080, y: 110, angle: 180, length: 54, label: 'WF', labelDx: 44, labelDy: 0, showLabel: true },
+
+            // Rama desde FLIP hacia ESP
+            { id: 'c_mflip1', type: 'mirror', x: 640, y: 400, angle: 315, length: 50, label: 'M', labelDx: 24, labelDy: 26, showLabel: true, reflectivity: 99 },
+            { id: 'c_mflip2', type: 'mirror', x: 640, y: 330, angle: 135, length: 50, label: 'M', labelDx: -24, labelDy: -24, showLabel: true, reflectivity: 99 },
+
+            // Rama CAN
+            { id: 'c_mp2', type: 'flip_mirror', x: 740, y: 760, angle: 315, length: 52, label: "M'2", labelDx: 0, labelDy: 38, showLabel: true, state: 'in', reflectivity: 99 },
+            { id: 'c_m2', type: 'mirror', x: 740, y: 220, angle: 135, length: 52, label: 'M2', labelDx: 0, labelDy: -34, showLabel: true, reflectivity: 99 },
+            { id: 'c_can', type: 'camera', x: 1080, y: 220, angle: 180, length: 54, label: 'CAN', labelDx: 46, labelDy: 0, showLabel: true },
+
+            // Rama ESP
+            { id: 'c_m3', type: 'mirror', x: 880, y: 760, angle: 315, length: 52, label: 'M3', labelDx: 0, labelDy: 38, showLabel: true, reflectivity: 99 },
+            { id: 'c_mp3', type: 'flip_mirror', x: 880, y: 330, angle: 135, length: 52, label: "M'3", labelDx: 0, labelDy: -34, showLabel: true, state: 'in', reflectivity: 99 },
+            { id: 'c_lesp', type: 'lens_conv', x: 960, y: 330, angle: 90, length: 58, label: 'Lente ESP', labelDx: 0, labelDy: -40, showLabel: true, focal: 120 },
+            { id: 'c_slit', type: 'slit', x: 1015, y: 330, angle: 90, length: 52, label: 'Rendija', labelDx: 0, labelDy: 38, showLabel: true, aperture: 18 },
+            { id: 'c_esp', type: 'spectrometer', x: 1080, y: 330, angle: 180, length: 54, label: 'ESP', labelDx: 46, labelDy: 0, showLabel: true }
+          ]
+        };
+      }
+
+      // =========================================================================
+      // 4. ESTADO, HISTORIAL Y PERSISTENCIA
+      // =========================================================================
+      function loadSavedState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_STATE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (Array.isArray(p.components)) {
+              return {
+                sim: { bundle: 1, flow: true, separateLambda: true, showBadges: true, ...(p.sim || {}) },
+                zones: p.zones || [],
+                components: p.components
+              };
+            }
+          }
+        } catch (_) {}
+        return getInitialState();
+      }
+
+      let state = loadSavedState();
+      let currentTheme = 'dark';
+      let exportTheme = 'dark';
+      let historyStack = [];
+      let historyIndex = -1;
+      let selected = null;
+      let snapEnabled = true;
+      let showGrid = true;
+      let spacePressed = false;
+
+      let cam = { x: 0, y: 0, w: 1200, h: 820 };
+      let baseFitW = 1200;
+      let dragState = null;
+
+      // Resultados de la última corrida de ray-tracing
+      let tracedSegments = [];
+      let detectorReadings = {}; // { compId: { totalPower, byNm: { nm: power }, pols: { nm: pol } } }
+
+      // DOM refs
+      const svg = document.getElementById('canvas-svg');
+      const canvasContainer = document.getElementById('canvas-container');
+      const layerZones = document.getElementById('layer-zones');
+      const layerRays = document.getElementById('layer-rays');
+      const layerComponents = document.getElementById('layer-components');
+      const layerLabels = document.getElementById('layer-labels');
+      const layerOverlay = document.getElementById('layer-overlay');
+      const gridRect = document.getElementById('grid-rect');
+      const leftPanel = document.getElementById('left-panel');
+      const rightPanel = document.getElementById('right-panel');
+      const inspectorContent = document.getElementById('inspector-content');
+      const simDock = document.getElementById('sim-dock');
+      const coordsBadge = document.getElementById('coords-badge');
+      const zoomLabel = document.getElementById('zoom-label');
+      const toastEl = document.getElementById('toast');
+      const iconMoon = document.getElementById('icon-moon');
+      const iconSun = document.getElementById('icon-sun');
+
+      function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+      function uid(p) { return p + '_' + Math.random().toString(36).slice(2, 8); }
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      let saveTimer = null;
+      function scheduleAutoSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state)); } catch (_) {}
+        }, 300);
+      }
+
+      function applyTheme(theme, persist = true) {
+        currentTheme = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', currentTheme);
+        iconMoon.classList.toggle('hidden', currentTheme === 'dark');
+        iconSun.classList.toggle('hidden', currentTheme === 'light');
+        if (persist) {
+          try { localStorage.setItem(STORAGE_THEME_KEY, currentTheme); } catch (_) {}
+        }
+        render();
+      }
+
+      function initTheme() {
+        let saved = null;
+        try { saved = localStorage.getItem(STORAGE_THEME_KEY); } catch (_) {}
+        applyTheme(saved === 'light' ? 'light' : 'dark', false);
+      }
+
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        applyTheme(currentTheme === 'dark' ? 'light' : 'dark', true);
+      });
+
+      function pushHistory() {
+        historyStack = historyStack.slice(0, historyIndex + 1);
+        historyStack.push(deepClone(state));
+        if (historyStack.length > 60) historyStack.shift();
+        historyIndex = historyStack.length - 1;
+        updateHistoryButtons();
+        scheduleAutoSave();
+      }
+      function undo() {
+        if (historyIndex > 0) {
+          historyIndex--;
+          state = deepClone(historyStack[historyIndex]);
+          selected = null;
+          syncSimButtons();
+          render();
+          updateHistoryButtons();
+          scheduleAutoSave();
+        }
+      }
+      function redo() {
+        if (historyIndex < historyStack.length - 1) {
+          historyIndex++;
+          state = deepClone(historyStack[historyIndex]);
+          selected = null;
+          syncSimButtons();
+          render();
+          updateHistoryButtons();
+          scheduleAutoSave();
+        }
+      }
+      function updateHistoryButtons() {
+        document.getElementById('btn-undo').disabled = historyIndex <= 0;
+        document.getElementById('btn-redo').disabled = historyIndex >= historyStack.length - 1;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      // =========================================================================
+      // 5. MOTOR DE RAY-TRACING FÍSICO 2D (GEOMETRIC OPTICS + JONES ENGINE)
+      // =========================================================================
+      const MAX_DEPTH = 32;
+      const MIN_POWER = 0.005;
+      const MAX_SEGMENTS = 1600;
+      const WORLD_RAY_LEN = 2600;
+      const EPS = 0.05;
+      const DETECTOR_TYPES = ['pd', 'camera', 'spectrometer', 'apd', 'powermeter', 'wfs'];
+
+      function intersectRaySegment(ox, oy, dx, dy, ax, ay, bx, by) {
+        const sx = bx - ax, sy = by - ay;
+        const denom = dx * sy - dy * sx;
+        if (Math.abs(denom) < 1e-9) return null;
+        const qpx = ax - ox, qpy = ay - oy;
+        const t = (qpx * sy - qpy * sx) / denom;
+        const u = (qpx * dy - qpy * dx) / denom;
+        if (t > EPS && u >= -1e-4 && u <= 1 + 1e-4) {
+          return { t, u, x: ox + dx * t, y: oy + dy * t };
+        }
+        return null;
+      }
+
+      function getPrismPolygon(c) {
+        const L = c.length || 52;
+        const h = L / 2;
+        const rad = deg2rad(c.angle || 0);
+        const ca = Math.cos(rad), sa = Math.sin(rad);
+        const rot = (px, py) => ({ x: c.x + px * ca - py * sa, y: c.y + px * sa + py * ca });
+        if (c.type === 'prism_90') {
+          return [rot(-h, -h), rot(h, h), rot(-h, h)];
+        }
+        const hh = h * 0.866;
+        return [rot(0, -hh), rot(h, hh), rot(-h, hh)];
+      }
+
+      function getComponentPrimitives(c) {
+        const L = c.length || 50;
+        const half = L / 2;
+        const rad = deg2rad(c.angle || 0);
+        const tx = Math.cos(rad), ty = Math.sin(rad);
+        const nx = -ty, ny = tx;
+
+        if (c.type === 'text' || c.type === 'zone') return [];
+        if (c.type === 'flip_mirror' && c.state === 'out') return [];
+        if (c.type === 'shutter' && c.open) return [];
+        if (['laser', 'multi_laser', 'fiber', 'led'].includes(c.type)) return [];
+
+        // Prismas (polígono de 3 caras con normales exteriores)
+        if (c.type === 'prism_90' || c.type === 'prism_60') {
+          const pts = getPrismPolygon(c);
+          const edges = [];
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[(i + 1) % pts.length];
+            const ex = b.x - a.x, ey = b.y - a.y;
+            const len = Math.hypot(ex, ey) || 1;
+            edges.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, nx: ey / len, ny: -ex / len, kind: 'prism_edge', c });
+          }
+          return edges;
+        }
+
+        // Cubo óptico (4 caras rotadas según c.angle)
+        if (c.type === 'cube') {
+          const h = half;
+          const ca = tx, sa = ty;
+          const rot = (px, py) => ({ x: c.x + px * ca - py * sa, y: c.y + px * sa + py * ca });
+          const p = [rot(-h, -h), rot(h, -h), rot(h, h), rot(-h, h)];
+          const nTop = { x: sa, y: -ca };
+          const nRight = { x: ca, y: sa };
+          const nBot = { x: -sa, y: ca };
+          const nLeft = { x: -ca, y: -sa };
+          return [
+            { ax: p[0].x, ay: p[0].y, bx: p[1].x, by: p[1].y, nx: nTop.x, ny: nTop.y, kind: 'cube', face: 'top', c },
+            { ax: p[1].x, ay: p[1].y, bx: p[2].x, by: p[2].y, nx: nRight.x, ny: nRight.y, kind: 'cube', face: 'right', c },
+            { ax: p[2].x, ay: p[2].y, bx: p[3].x, by: p[3].y, nx: nBot.x, ny: nBot.y, kind: 'cube', face: 'bottom', c },
+            { ax: p[3].x, ay: p[3].y, bx: p[0].x, by: p[0].y, nx: nLeft.x, ny: nLeft.y, kind: 'cube', face: 'left', c }
+          ];
+        }
+
+        // PBS: diagonal completa (-half,-half) a (+half,+half) -> semidiagonal = half * sqrt(2)
+        if (c.type === 'pbs') {
+          const drad = deg2rad((c.angle || 0) + 45);
+          const dtx = Math.cos(drad), dty = Math.sin(drad);
+          const dh = half * Math.SQRT2;
+          return [{
+            ax: c.x - dtx * dh, ay: c.y - dty * dh,
+            bx: c.x + dtx * dh, by: c.y + dty * dh,
+            tx: dtx, ty: dty, nx: -dty, ny: dtx, kind: 'planar', c
+          }];
+        }
+
+        // Detectores: cara frontal sensible + carcasa trasera/lateral opaca (evita falsas lecturas desde atrás)
+        if (DETECTOR_TYPES.includes(c.type)) {
+          const fx = tx, fy = ty;
+          const stx = -fy, sty = fx;
+          const frontDist = 14, backDist = -16;
+          const fcx = c.x + fx * frontDist, fcy = c.y + fy * frontDist;
+          const bcx = c.x + fx * backDist, bcy = c.y + fy * backDist;
+          const f1 = { x: fcx - stx * half, y: fcy - sty * half };
+          const f2 = { x: fcx + stx * half, y: fcy + sty * half };
+          const b1 = { x: bcx - stx * half, y: bcy - sty * half };
+          const b2 = { x: bcx + stx * half, y: bcy + sty * half };
+          return [
+            { ax: f1.x, ay: f1.y, bx: f2.x, by: f2.y, tx: stx, ty: sty, nx: fx, ny: fy, kind: 'detector', c },
+            { ax: b1.x, ay: b1.y, bx: b2.x, by: b2.y, tx: stx, ty: sty, nx: -fx, ny: -fy, kind: 'housing', c },
+            { ax: f1.x, ay: f1.y, bx: b1.x, by: b1.y, tx: -fx, ty: -fy, nx: -stx, ny: -sty, kind: 'housing', c },
+            { ax: f2.x, ay: f2.y, bx: b2.x, by: b2.y, tx: -fx, ty: -fy, nx: stx, ny: sty, kind: 'housing', c }
+          ];
+        }
+
+        // Aislador de Faraday: cara perpendicular a angle
+        if (c.type === 'faraday') {
+          const fx = tx, fy = ty;
+          const stx = -fy, sty = fx;
+          return [{
+            ax: c.x - stx * half, ay: c.y - sty * half,
+            bx: c.x + stx * half, by: c.y + sty * half,
+            tx: stx, ty: sty, nx: fx, ny: fy, kind: 'planar', c
+          }];
+        }
+
+        // Elementos planares estándar
+        return [{
+          ax: c.x - tx * half, ay: c.y - ty * half,
+          bx: c.x + tx * half, by: c.y + ty * half,
+          tx, ty, nx, ny, kind: 'planar', c
+        }];
+      }
+
+      function reflectVec(dx, dy, nx, ny) {
+        const dot = dx * nx + dy * ny;
+        return { dx: dx - 2 * dot * nx, dy: dy - 2 * dot * ny };
+      }
+
+      function runRayTracing() {
+        tracedSegments = [];
+        detectorReadings = {};
+
+        for (const c of state.components) {
+          if (DETECTOR_TYPES.includes(c.type)) {
+            detectorReadings[c.id] = { totalPower: 0, byNm: {}, pols: {} };
+          }
+        }
+
+        const primitives = [];
+        for (const c of state.components) {
+          const prims = getComponentPrimitives(c);
+          for (const p of prims) primitives.push(p);
+        }
+
+        const queue = [];
+        const bundleCount = state.sim.bundle === 3 ? 3 : 1;
+        const bundleOffsets = bundleCount === 3 ? [-7, 0, 7] : [0];
+
+        for (const c of state.components) {
+          const rad = deg2rad(c.angle || 0);
+          const dx = Math.cos(rad), dy = Math.sin(rad);
+          const px = -dy, py = dx;
+          const emitOffset = (c.length || 48) / 2 + 2;
+
+          if (c.type === 'laser' && c.on) {
+            const initPol = polToJones(c.pol ?? 'unpol') || 'unpol';
+            for (const off of bundleOffsets) {
+              queue.push({
+                ox: c.x + dx * emitOffset + px * off,
+                oy: c.y + dy * emitOffset + py * off,
+                dx, dy,
+                nm: Number(c.wavelength || 532),
+                power: Number(c.power || 20) / bundleCount,
+                pol: initPol,
+                depth: 0, sourceId: c.id
+              });
+            }
+          } else if (c.type === 'multi_laser' && Array.isArray(c.channels)) {
+            const initPol = polToJones(c.pol ?? 'unpol') || 'unpol';
+            for (const ch of c.channels) {
+              if (!ch.on) continue;
+              for (const off of bundleOffsets) {
+                queue.push({
+                  ox: c.x + dx * emitOffset + px * off,
+                  oy: c.y + dy * emitOffset + py * off,
+                  dx, dy,
+                  nm: Number(ch.nm),
+                  power: Number(ch.power || 20) / bundleCount,
+                  pol: initPol,
+                  depth: 0, sourceId: c.id
+                });
+              }
+            }
+          } else if (c.type === 'fiber' && c.on) {
+            const initPol = polToJones(c.pol ?? 'unpol') || 'unpol';
+            for (const off of bundleOffsets) {
+              queue.push({
+                ox: c.x + dx * emitOffset + px * off,
+                oy: c.y + dy * emitOffset + py * off,
+                dx, dy,
+                nm: Number(c.wavelength || 808),
+                power: Number(c.power || 30) / bundleCount,
+                pol: initPol,
+                depth: 0, sourceId: c.id
+              });
+            }
+          } else if (c.type === 'led' && c.on) {
+            const div = Number(c.divergence || 14);
+            const angles = [-div, 0, div];
+            const nms = [450, 532, 635];
+            for (const aOff of angles) {
+              const r = deg2rad((c.angle || 0) + aOff);
+              for (const nm of nms) {
+                queue.push({
+                  ox: c.x + Math.cos(r) * 18,
+                  oy: c.y + Math.sin(r) * 18,
+                  dx: Math.cos(r), dy: Math.sin(r),
+                  nm, power: Number(c.power || 15) / 9,
+                  pol: 'unpol', depth: 0, sourceId: c.id
+                });
+              }
+            }
+          }
+        }
+
+        while (queue.length > 0 && tracedSegments.length < MAX_SEGMENTS) {
+          const ray = queue.shift();
+          if (ray.depth > MAX_DEPTH || ray.power < MIN_POWER) continue;
+
+          let bestHit = null;
+          let bestPrim = null;
+
+          for (const prim of primitives) {
+            const hit = intersectRaySegment(ray.ox, ray.oy, ray.dx, ray.dy, prim.ax, prim.ay, prim.bx, prim.by);
+            if (hit && (!bestHit || hit.t < bestHit.t)) {
+              bestHit = hit;
+              bestPrim = prim;
+            }
+          }
+
+          if (!bestHit) {
+            tracedSegments.push({
+              x1: ray.ox, y1: ray.oy,
+              x2: ray.ox + ray.dx * WORLD_RAY_LEN,
+              y2: ray.oy + ray.dy * WORLD_RAY_LEN,
+              nm: ray.nm, power: ray.power, pol: ray.pol
+            });
+            continue;
+          }
+
+          tracedSegments.push({
+            x1: ray.ox, y1: ray.oy,
+            x2: bestHit.x, y2: bestHit.y,
+            nm: ray.nm, power: ray.power, pol: ray.pol
+          });
+
+          const c = bestPrim.c;
+          const t = c.type;
+          const hx = bestHit.x, hy = bestHit.y;
+          const nx = bestPrim.nx, ny = bestPrim.ny;
+
+          // 1. CARCASA OPACA DE DETECTOR
+          if (bestPrim.kind === 'housing') continue;
+
+          // 2. DETECTORES (solo si incide sobre la cara frontal sensible)
+          if (bestPrim.kind === 'detector') {
+            if ((ray.dx * nx + ray.dy * ny) < 0) {
+              const rec = detectorReadings[c.id];
+              if (rec) {
+                rec.totalPower += ray.power;
+                const k = String(Math.round(ray.nm));
+                rec.byNm[k] = (rec.byNm[k] || 0) + ray.power;
+                rec.pols[k] = describePol(ray.pol);
+              }
+            }
+            continue;
+          }
+
+          // 3. BEAM DUMP / SHUTTER CERRADO
+          if (t === 'beam_dump' || t === 'shutter') continue;
+
+          // 4. CUBO ÓPTICO / PUERTO DE MUESTRA (respeta rotación y conserva el perfil transversal en 3 rayos)
+          if (t === 'cube') {
+            const mode = c.mode || 'split';
+            if (mode === 'absorb') continue;
+            const rad = deg2rad(c.angle || 0);
+            const ux = Math.cos(rad), uy = Math.sin(rad);       // eje +X local (derecha)
+            const vx = -uy, vy = ux;                             // eje +Y local (abajo)
+            const upX = -vx, upY = -vy;                          // eje -Y local (arriba)
+            const h = (c.length || 56) / 2;
+            const outDist = h + 1.2;
+
+            // Desplazamiento transversal del rayo respecto al centro del cubo
+            const relX = hx - c.x, relY = hy - c.y;
+            const localX = relX * ux + relY * uy;
+            const localY = relX * vx + relY * vy;
+            const off = Math.max(-h + 4, Math.min(h - 4, (bestPrim.face === 'top' || bestPrim.face === 'bottom') ? localX : localY));
+
+            // Punto interno sobre la diagonal del cubo para continuidad visual
+            const midX = c.x + ux * off + vx * off;
+            const midY = c.y + uy * off + vy * off;
+            tracedSegments.push({ x1: hx, y1: hy, x2: midX, y2: midY, nm: ray.nm, power: ray.power, pol: ray.pol });
+
+            if (mode === 'split' || mode === 'right') {
+              const pFactor = mode === 'split' ? 0.5 : 0.95;
+              const ex = c.x + ux * outDist + vx * off;
+              const ey = c.y + uy * outDist + vy * off;
+              tracedSegments.push({ x1: midX, y1: midY, x2: ex, y2: ey, nm: ray.nm, power: ray.power * pFactor, pol: ray.pol });
+              queue.push({ ox: ex, oy: ey, dx: ux, dy: uy, nm: ray.nm, power: ray.power * pFactor, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            if (mode === 'split' || mode === 'up') {
+              const pFactor = mode === 'split' ? 0.5 : 0.95;
+              const ex = c.x + upX * outDist + ux * off;
+              const ey = c.y + upY * outDist + uy * off;
+              tracedSegments.push({ x1: midX, y1: midY, x2: ex, y2: ey, nm: ray.nm, power: ray.power * pFactor, pol: ray.pol });
+              queue.push({ ox: ex, oy: ey, dx: upX, dy: upY, nm: ray.nm, power: ray.power * pFactor, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 5. ESPEJOS (PLANO, FLIP IN, GALVO)
+          if (t === 'mirror' || t === 'flip_mirror' || t === 'galvo') {
+            const ref = reflectVec(ray.dx, ray.dy, nx, ny);
+            const R = Math.min(100, Math.max(0, Number(c.reflectivity ?? 99))) / 100;
+            queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * R, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 6. ESPEJO CÓNCAVO (R = 2f)
+          if (t === 'concave_mirror') {
+            const f = Number(c.focal || 120);
+            const R = 2 * f;
+            const yOff = (bestHit.u - 0.5) * (c.length || 60);
+            const tilt = Math.atan2(yOff, R);
+            const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+            const sign = (ray.dx * nx + ray.dy * ny) < 0 ? 1 : -1;
+            const n0x = nx * sign, n0y = ny * sign;
+            const lnx = n0x * cosT - n0y * sinT;
+            const lny = n0x * sinT + n0y * cosT;
+            const ref = reflectVec(ray.dx, ray.dy, lnx, lny);
+            queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * 0.98, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 7. RETRORREFLECTOR DE ESQUINA (desplazamiento simétrico respecto al eje)
+          if (t === 'retroreflector') {
+            const rad = deg2rad(c.angle || 0);
+            const apexX = c.x - Math.sin(rad) * 14;
+            const apexY = c.y + Math.cos(rad) * 14;
+            const exitX = 2 * c.x - hx;
+            const exitY = 2 * c.y - hy;
+            tracedSegments.push({ x1: hx, y1: hy, x2: apexX, y2: apexY, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol });
+            tracedSegments.push({ x1: apexX, y1: apexY, x2: exitX, y2: exitY, nm: ray.nm, power: ray.power * 0.95, pol: ray.pol });
+            queue.push({ ox: exitX, oy: exitY, dx: -ray.dx, dy: -ray.dy, nm: ray.nm, power: ray.power * 0.95, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 8. RED DE DIFRACCIÓN (m = 0, +1, -1)
+          if (t === 'grating') {
+            const sign = (ray.dx * nx + ray.dy * ny) < 0 ? 1 : -1;
+            const n0x = nx * sign, n0y = ny * sign;
+            const t0x = -n0y, t0y = n0x;
+            const sinTi = -(ray.dx * t0x + ray.dy * t0y);
+            const dPitch = Math.max(300, Number(c.pitch || 1600));
+            const orders = [
+              { m: 0, eff: 0.35 },
+              { m: 1, eff: 0.32 },
+              { m: -1, eff: 0.32 }
+            ];
+            for (const ord of orders) {
+              const sinTm = (ord.m * ray.nm) / dPitch - sinTi;
+              if (Math.abs(sinTm) < 0.98) {
+                const cosTm = Math.sqrt(1 - sinTm * sinTm);
+                const odx = n0x * cosTm + t0x * sinTm;
+                const ody = n0y * cosTm + t0y * sinTm;
+                queue.push({ ox: hx, oy: hy, dx: odx, dy: ody, nm: ray.nm, power: ray.power * ord.eff, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+              }
+            }
+            continue;
+          }
+
+          // 9. PRISMAS (LEY DE SNELL + DISPERSIÓN DE CAUCHY CENTRADA + TIR)
+          if (bestPrim.kind === 'prism_edge') {
+            const nGlass = cauchyN(ray.nm, Number(c.ior || (t === 'prism_60' ? 1.46 : 1.52)));
+            const entering = (ray.dx * nx + ray.dy * ny) < 0;
+            const n1 = entering ? 1.0 : nGlass;
+            const n2 = entering ? nGlass : 1.0;
+            const effNx = entering ? nx : -nx;
+            const effNy = entering ? ny : -ny;
+            const cosI = -(ray.dx * effNx + ray.dy * effNy);
+            const eta = n1 / n2;
+            const k = 1 - eta * eta * (1 - cosI * cosI);
+            if (k < 0) {
+              const ref = reflectVec(ray.dx, ray.dy, effNx, effNy);
+              queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * 0.98, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            } else {
+              const cosT = Math.sqrt(k);
+              const rdx = eta * ray.dx + (eta * cosI - cosT) * effNx;
+              const rdy = eta * ray.dy + (eta * cosI - cosT) * effNy;
+              const len = Math.hypot(rdx, rdy) || 1;
+              queue.push({ ox: hx, oy: hy, dx: rdx / len, dy: rdy / len, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 10. BEAMSPLITTER PLANO (R / T)
+          if (t === 'bs') {
+            const R = Math.min(100, Math.max(0, Number(c.R ?? 50))) / 100;
+            const T = 1 - R;
+            if (R > 0.001) {
+              const ref = reflectVec(ray.dx, ray.dy, nx, ny);
+              queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * R, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            if (T > 0.001) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * T, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 11. CUBO POLARIZADOR (PBS): refleja S (90°), transmite P (0°) con Jones exacto
+          if (t === 'pbs') {
+            const { fracP, fracS } = applyPBS(ray.pol);
+            if (fracS > 0.005) {
+              const ref = reflectVec(ray.dx, ray.dy, nx, ny);
+              queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * fracS, pol: polToJones(90), depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            if (fracP > 0.005) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * fracP, pol: polToJones(0), depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 12. ESPEJO DICROICO (Shortpass o Longpass)
+          if (t === 'dichroic') {
+            const cutoff = Number(c.cutoff || 615);
+            const isTransmit = (c.mode === 'lp') ? (ray.nm >= cutoff) : (ray.nm < cutoff);
+            if (isTransmit) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            } else {
+              const ref = reflectVec(ray.dx, ray.dy, nx, ny);
+              queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 13. FILTROS ESPECTRALES Y ND
+          if (t === 'filter_bp' || t === 'filter_lp' || t === 'filter_sp' || t === 'filter_notch' || t === 'filter_nd') {
+            let trans = 0;
+            if (t === 'filter_bp') {
+              trans = Math.abs(ray.nm - Number(c.center || 532)) <= Number(c.bw || 25) / 2 ? 0.95 : 0;
+            } else if (t === 'filter_lp') {
+              trans = ray.nm >= Number(c.cutoff || 600) ? 0.95 : 0;
+            } else if (t === 'filter_sp') {
+              trans = ray.nm <= Number(c.cutoff || 750) ? 0.95 : 0;
+            } else if (t === 'filter_notch') {
+              trans = Math.abs(ray.nm - Number(c.center || 532)) <= Number(c.bw || 20) / 2 ? 0 : 0.95;
+            } else if (t === 'filter_nd') {
+              trans = Math.pow(10, -Number(c.od ?? 0.5));
+            }
+            if (trans > 0.0005) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * trans, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 14. LENTES DELGADAS (CONVERGENTE, DIVERGENTE, ACROMÁTICO, OBJETIVO)
+          if (t === 'lens_conv' || t === 'lens_div' || t === 'lens_achromat' || t === 'objective') {
+            let f = Number(c.focal || 120);
+            if (t === 'lens_div' && f > 0) f = -f;
+            const dotN = ray.dx * nx + ray.dy * ny;
+            const cosTheta = Math.max(0.25, Math.abs(dotN));
+            const fx = c.x + (f / cosTheta) * ray.dx;
+            const fy = c.y + (f / cosTheta) * ray.dy;
+            let ndx, ndy;
+            if (f > 0) {
+              ndx = fx - hx; ndy = fy - hy;
+            } else {
+              ndx = hx - fx; ndy = hy - fy;
+            }
+            const len = Math.hypot(ndx, ndy) || 1;
+            queue.push({ ox: hx, oy: hy, dx: ndx / len, dy: ndy / len, nm: ray.nm, power: ray.power * 0.98, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 15. EXPANSOR DE HAZ (conexión interna continua + conservación de étendue θout = θin / M)
+          if (t === 'beam_expander') {
+            const M = Math.max(0.25, Number(c.mag || 2));
+            const L = c.length || 56;
+            const yOff = (bestHit.u - 0.5) * L;
+            const newOff = yOff * M;
+            if (Math.abs(newOff) > L / 2) continue; // recortado por la apertura del expansor
+            const dotN = ray.dx * nx + ray.dy * ny;
+            const sign = dotN >= 0 ? 1 : -1;
+            const fwdX = nx * sign, fwdY = ny * sign;
+            const thick = 14;
+            const nOx = c.x + bestPrim.tx * newOff + fwdX * thick;
+            const nOy = c.y + bestPrim.ty * newOff + fwdY * thick;
+            tracedSegments.push({ x1: hx, y1: hy, x2: nOx, y2: nOy, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol });
+            // Escalar componente tangencial por 1/M (conservación de invariante de Lagrange)
+            const compN = ray.dx * fwdX + ray.dy * fwdY;
+            const compT = (ray.dx * bestPrim.tx + ray.dy * bestPrim.ty) / M;
+            const outDx = fwdX * compN + bestPrim.tx * compT;
+            const outDy = fwdY * compN + bestPrim.ty * compT;
+            const len = Math.hypot(outDx, outDy) || 1;
+            queue.push({ ox: nOx, oy: nOy, dx: outDx / len, dy: outDy / len, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 16. POLARIZADOR (LEY DE MALUS), HWP Y QWP (JONES EXACTO)
+          if (t === 'polarizer') {
+            const axis = Number(c.axis || 0);
+            const res = applyLinearPolarizer(ray.pol, axis);
+            if (res.T > 0.002) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * res.T, pol: res.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+          if (t === 'hwp') {
+            const axis = Number(c.axis || 45);
+            const newPol = applyHWP(ray.pol, axis);
+            queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * 0.98, pol: newPol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+          if (t === 'qwp') {
+            const axis = Number(c.axis || 45);
+            const newPol = applyQWP(ray.pol, axis);
+            queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * 0.98, pol: newPol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            continue;
+          }
+
+          // 17. AISLADOR DE FARADAY
+          if (t === 'faraday') {
+            const forward = (ray.dx * nx + ray.dy * ny) > 0;
+            if (forward) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * 0.95, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 18. MODULADOR AOM
+          if (t === 'aom') {
+            if (!c.active) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * 0.96, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            } else {
+              const eff = Math.min(95, Math.max(0, Number(c.eff || 60))) / 100;
+              const defl = deg2rad(Number(c.deflectDeg || 14));
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * (1 - eff), pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+              const rdx = ray.dx * Math.cos(defl) - ray.dy * Math.sin(defl);
+              const rdy = ray.dx * Math.sin(defl) + ray.dy * Math.cos(defl);
+              queue.push({ ox: hx, oy: hy, dx: rdx, dy: rdy, nm: ray.nm, power: ray.power * eff, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 19. APERTURAS (IRIS, PINHOLE, RENDIJA)
+          if (t === 'iris' || t === 'pinhole' || t === 'slit') {
+            const distFromCenter = Math.abs(bestHit.u - 0.5) * (c.length || 52);
+            const halfAp = Number(c.aperture || 18) / 2;
+            if (distFromCenter <= halfAp) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            continue;
+          }
+
+          // 20. MUESTRA / FLUORESCENCIA (transmisión, reflexión y emisión Stokes forward/epi/ambos)
+          if (t === 'sample') {
+            const tr = Math.min(100, Math.max(0, Number(c.trans ?? 50))) / 100;
+            const rf = Math.min(100, Math.max(0, Number(c.refl ?? 20))) / 100;
+            if (tr > 0.005) {
+              queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: ray.nm, power: ray.power * tr, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            if (rf > 0.005) {
+              const ref = reflectVec(ray.dx, ray.dy, nx, ny);
+              queue.push({ ox: hx, oy: hy, dx: ref.dx, dy: ref.dy, nm: ray.nm, power: ray.power * rf, pol: ray.pol, depth: ray.depth + 1, sourceId: ray.sourceId });
+            }
+            if (c.fluor && ray.nm < Number(c.fluorNm || 637)) {
+              const fnm = Number(c.fluorNm || 637);
+              const fmode = c.fluorMode || 'both';
+              if (fmode === 'forward' || fmode === 'both') {
+                queue.push({ ox: hx, oy: hy, dx: ray.dx, dy: ray.dy, nm: fnm, power: ray.power * 0.25, pol: 'unpol', depth: ray.depth + 1, sourceId: ray.sourceId });
+              }
+              if (fmode === 'epi' || fmode === 'both') {
+                queue.push({ ox: hx, oy: hy, dx: -ray.dx, dy: -ray.dy, nm: fnm, power: ray.power * 0.25, pol: 'unpol', depth: ray.depth + 1, sourceId: ray.sourceId });
+              }
+            }
+            continue;
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. CÁMARA (AUTO-FIT, PAN, ZOOM)
+      // =========================================================================
+      function getCircuitBounds(padding = 75) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const z of state.zones) {
+          minX = Math.min(minX, z.x); maxX = Math.max(maxX, z.x + z.w);
+          minY = Math.min(minY, z.y); maxY = Math.max(maxY, z.y + z.h);
+        }
+        for (const c of state.components) {
+          const half = (c.length || 50) / 2;
+          minX = Math.min(minX, c.x - half); maxX = Math.max(maxX, c.x + half);
+          minY = Math.min(minY, c.y - half); maxY = Math.max(maxY, c.y + half);
+          if (c.label && c.showLabel !== false) {
+            const lx = c.x + (c.labelDx || 0), ly = c.y + (c.labelDy || 0);
+            const estW = Math.max(28, c.label.length * 8);
+            minX = Math.min(minX, lx - estW / 2); maxX = Math.max(maxX, lx + estW / 2);
+            minY = Math.min(minY, ly - 14); maxY = Math.max(maxY, ly + 14);
+          }
+        }
+        if (!isFinite(minX)) return { x: 0, y: 0, w: 1100, h: 780 };
+        return {
+          x: Math.floor(minX - padding),
+          y: Math.floor(minY - padding),
+          w: Math.ceil((maxX - minX) + padding * 2),
+          h: Math.ceil((maxY - minY) + padding * 2)
+        };
+      }
+
+      function applyCamera() {
+        svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`);
+        zoomLabel.textContent = Math.round((baseFitW / cam.w) * 100) + '%';
+      }
+
+      function fitToView() {
+        const rect = canvasContainer.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        const b = getCircuitBounds(75);
+        const cAsp = rect.width / rect.height;
+        const bAsp = b.w / b.h;
+        let vw, vh;
+        if (bAsp > cAsp) { vw = b.w; vh = b.w / cAsp; }
+        else { vh = b.h; vw = b.h * cAsp; }
+        cam.w = vw; cam.h = vh;
+        cam.x = b.x + (b.w - vw) / 2;
+        cam.y = b.y + (b.h - vh) / 2;
+        baseFitW = vw;
+        applyCamera();
+      }
+
+      function zoomAt(factor, clientX, clientY) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const rx = (clientX - rect.left) / rect.width;
+        const ry = (clientY - rect.top) / rect.height;
+        const newW = Math.min(baseFitW * 4.5, Math.max(baseFitW * 0.16, cam.w * factor));
+        const actualF = newW / cam.w;
+        const newH = cam.h * actualF;
+        cam.x += (cam.w - newW) * rx;
+        cam.y += (cam.h - newH) * ry;
+        cam.w = newW; cam.h = newH;
+        applyCamera();
+      }
+
+      function zoomCenter(factor) {
+        const r = canvasContainer.getBoundingClientRect();
+        zoomAt(factor, r.left + r.width / 2, r.top + r.height / 2);
+      }
+
+      function getWorldPoint(evt) {
+        const r = svg.getBoundingClientRect();
+        return {
+          x: cam.x + ((evt.clientX - r.left) / r.width) * cam.w,
+          y: cam.y + ((evt.clientY - r.top) / r.height) * cam.h
+        };
+      }
+
+      function snapVal(v, shiftKey = false) {
+        return (snapEnabled && !shiftKey) ? Math.round(v / 10) * 10 : Math.round(v);
+      }
+
+      // =========================================================================
+      // 7. RENDERIZADO SVG DE SÍMBOLOS DISTINTIVOS Y RAYOS
+      // =========================================================================
+      function elSvg(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      }
+
+      function getThemeColors(themeName) {
+        const isDark = themeName === 'dark';
+        return {
+          isDark,
+          ink: isDark ? '#f1f5f9' : '#0f172a',
+          inkSoft: isDark ? '#94a3b8' : '#64748b',
+          fillBox: isDark ? '#1e293b' : '#f1f5f9',
+          fillGlass: isDark ? '#0c4a6e' : '#e0f2fe',
+          accent: isDark ? '#38bdf8' : '#2563eb'
+        };
+      }
+
+      function getDominantWavelength(rec) {
+        const entries = Object.entries(rec.byNm);
+        if (entries.length === 0) return null;
+        entries.sort((a, b) => b[1] - a[1]);
+        return entries[0][0];
+      }
+
+      function buildSymbolGeometry(c, themeName) {
+        const g = elSvg('g');
+        const tc = getThemeColors(themeName);
+        const ink = tc.ink;
+        const soft = tc.inkSoft;
+        const L = c.length || 50;
+        const half = L / 2;
+        const t = c.type;
+
+        if (t === 'mirror' || t === 'galvo') {
+          g.appendChild(elSvg('line', { x1: -half, y1: 0, x2: half, y2: 0, stroke: ink, 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+          for (let x = -half + 5; x <= half - 5; x += 7) {
+            g.appendChild(elSvg('line', { x1: x, y1: 2, x2: x - 3.5, y2: 7, stroke: soft, 'stroke-width': 1.1 }));
+          }
+          if (t === 'galvo') {
+            g.appendChild(elSvg('circle', { cx: 0, cy: 0, r: 4.5, fill: tc.fillBox, stroke: c.oscillate ? '#22c55e' : tc.accent, 'stroke-width': 1.9 }));
+          }
+        } else if (t === 'flip_mirror') {
+          const isOut = c.state === 'out';
+          g.appendChild(elSvg('line', {
+            x1: -half, y1: 0, x2: half, y2: 0,
+            stroke: isOut ? soft : tc.accent,
+            'stroke-width': isOut ? 2 : 3.4,
+            'stroke-dasharray': isOut ? '4 4' : 'none',
+            opacity: isOut ? 0.45 : 1,
+            'stroke-linecap': 'round'
+          }));
+          if (!isOut) {
+            for (let x = -half + 6; x <= half - 6; x += 8) {
+              g.appendChild(elSvg('line', { x1: x, y1: 2, x2: x - 3, y2: 6.5, stroke: tc.accent, 'stroke-width': 1, opacity: 0.75 }));
+            }
+          }
+          g.appendChild(elSvg('circle', { cx: -half, cy: 0, r: 3.4, fill: tc.fillBox, stroke: tc.accent, 'stroke-width': 1.6 }));
+        } else if (t === 'concave_mirror') {
+          g.appendChild(elSvg('path', { d: `M ${-half} 4 Q 0 -7 ${half} 4`, fill: 'none', stroke: ink, 'stroke-width': 3.2, 'stroke-linecap': 'round' }));
+          for (let x = -half + 8; x <= half - 8; x += 9) {
+            const u = (x + half) / L;
+            const yCurve = 4 * (1 - u) * (1 - u) - 7 * 2 * (1 - u) * u + 4 * u * u;
+            g.appendChild(elSvg('line', { x1: x, y1: yCurve - 1.5, x2: x - 2, y2: yCurve - 6.5, stroke: soft, 'stroke-width': 1.1 }));
+          }
+        } else if (t === 'retroreflector') {
+          g.appendChild(elSvg('polyline', { points: `${-half},0 0,18 ${half},0`, fill: 'none', stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+          g.appendChild(elSvg('polyline', { points: `${-half + 4},3 0,21 ${half - 4},3`, fill: 'none', stroke: soft, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }));
+        } else if (t === 'grating') {
+          g.appendChild(elSvg('rect', { x: -half, y: 0, width: L, height: 6, fill: tc.fillBox, stroke: ink, 'stroke-width': 1.5 }));
+          let d = `M ${-half} 0`;
+          for (let x = -half; x < half; x += 6) d += ` L ${x + 3} -4 L ${x + 6} 0`;
+          g.appendChild(elSvg('path', { d, fill: 'none', stroke: tc.accent, 'stroke-width': 1.4 }));
+        } else if (t === 'prism_90' || t === 'prism_60') {
+          const h = half;
+          const pts = t === 'prism_90' ? `${-h},${-h} ${h},${h} ${-h},${h}` : `0,${-h * 0.866} ${h},${h * 0.866} ${-h},${h * 0.866}`;
+          g.appendChild(elSvg('polygon', { points: pts, fill: tc.fillGlass, 'fill-opacity': 0.55, stroke: tc.accent, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
+        } else if (t === 'bs') {
+          g.appendChild(elSvg('rect', { x: -half, y: -4, width: L, height: 8, rx: 1.5, fill: tc.fillGlass, 'fill-opacity': 0.65, stroke: '#38bdf8', 'stroke-width': 1.3 }));
+          g.appendChild(elSvg('line', { x1: -half, y1: 0, x2: half, y2: 0, stroke: ink, 'stroke-width': 1.2, 'stroke-dasharray': '5 3' }));
+        } else if (t === 'pbs') {
+          g.appendChild(elSvg('rect', { x: -half, y: -half, width: L, height: L, rx: 2, fill: tc.fillGlass, 'fill-opacity': 0.55, stroke: ink, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('line', { x1: -half, y1: -half, x2: half, y2: half, stroke: tc.accent, 'stroke-width': 1.8, 'stroke-dasharray': '4 2' }));
+        } else if (t === 'dichroic') {
+          const cutCol = wavelengthToHex(c.cutoff || 615);
+          g.appendChild(elSvg('rect', { x: -half, y: -4, width: L, height: 8, rx: 1.5, fill: cutCol, 'fill-opacity': 0.25, stroke: cutCol, 'stroke-width': 1.5 }));
+          g.appendChild(elSvg('line', { x1: -half, y1: 0, x2: half, y2: 0, stroke: cutCol, 'stroke-width': 1.5, 'stroke-dasharray': '4 2' }));
+        } else if (t.startsWith('filter_')) {
+          const col = t === 'filter_nd' ? soft : wavelengthToHex(c.center || c.cutoff || 532);
+          g.appendChild(elSvg('rect', { x: -half, y: -5, width: L, height: 10, rx: 1.5, fill: col, 'fill-opacity': t === 'filter_nd' ? 0.5 : 0.3, stroke: col, 'stroke-width': 1.6 }));
+          if (t === 'filter_notch') {
+            g.appendChild(elSvg('line', { x1: -half + 4, y1: -4, x2: half - 4, y2: 4, stroke: col, 'stroke-width': 1.2 }));
+          } else if (t === 'filter_bp') {
+            g.appendChild(elSvg('line', { x1: -half + 6, y1: 0, x2: half - 6, y2: 0, stroke: col, 'stroke-width': 1.6 }));
+          }
+        } else if (t === 'lens_conv') {
+          g.appendChild(elSvg('path', { d: `M ${-half} 0 Q 0 11 ${half} 0 Q 0 -11 ${-half} 0 Z`, fill: tc.fillGlass, 'fill-opacity': 0.65, stroke: tc.accent, 'stroke-width': 1.8 }));
+        } else if (t === 'lens_achromat') {
+          g.appendChild(elSvg('path', { d: `M ${-half} 0 Q 0 12 ${half} 0 L ${half} -6 Q 0 -10 ${-half} -6 Z`, fill: tc.fillGlass, 'fill-opacity': 0.65, stroke: tc.accent, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('path', { d: `M ${-half} 0 Q 0 -4 ${half} 0`, fill: 'none', stroke: ink, 'stroke-width': 1.1, opacity: 0.7 }));
+        } else if (t === 'objective') {
+          g.appendChild(elSvg('path', { d: `M ${-half + 2} -14 L ${half - 2} -14 L ${half - 6} 6 L ${half - 11} 14 L ${-half + 11} 14 L ${-half + 6} 6 Z`, fill: tc.fillBox, stroke: ink, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
+          g.appendChild(elSvg('path', { d: `M ${-half + 11} 14 Q 0 19 ${half - 11} 14`, fill: tc.fillGlass, stroke: tc.accent, 'stroke-width': 1.6 }));
+        } else if (t === 'lens_div') {
+          g.appendChild(elSvg('path', { d: `M ${-half} -7 L ${-half} 7 Q 0 1 ${half} 7 L ${half} -7 Q 0 -1 ${-half} -7 Z`, fill: tc.fillGlass, 'fill-opacity': 0.65, stroke: tc.accent, 'stroke-width': 1.8 }));
+        } else if (t === 'beam_expander') {
+          g.appendChild(elSvg('rect', { x: -half, y: -14, width: L, height: 28, rx: 3, fill: tc.fillGlass, 'fill-opacity': 0.35, stroke: ink, 'stroke-width': 1.5 }));
+          g.appendChild(elSvg('path', { d: `M ${-half + 12} -9 Q 0 -13 ${half - 12} -9`, fill: 'none', stroke: tc.accent, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('path', { d: `M ${-half + 4} 9 Q 0 14 ${half - 4} 9`, fill: 'none', stroke: tc.accent, 'stroke-width': 1.8 }));
+        } else if (t === 'polarizer') {
+          g.appendChild(elSvg('rect', { x: -half, y: -5, width: L, height: 10, rx: 1.5, fill: '#f59e0b', 'fill-opacity': 0.25, stroke: '#f59e0b', 'stroke-width': 1.5 }));
+          for (let x = -half + 6; x <= half - 6; x += 6) {
+            g.appendChild(elSvg('line', { x1: x, y1: -4, x2: x, y2: 4, stroke: '#f59e0b', 'stroke-width': 1.1 }));
+          }
+        } else if (t === 'hwp' || t === 'qwp') {
+          const col = t === 'hwp' ? '#eab308' : '#a855f7';
+          g.appendChild(elSvg('rect', { x: -half, y: -5, width: L, height: 10, rx: 1.5, fill: col, 'fill-opacity': 0.25, stroke: col, 'stroke-width': 1.6 }));
+          g.appendChild(elSvg('line', { x1: -half + 5, y1: 0, x2: half - 5, y2: 0, stroke: col, 'stroke-width': 1.3, 'stroke-dasharray': t === 'hwp' ? 'none' : '3 2' }));
+        } else if (t === 'shutter') {
+          g.appendChild(elSvg('rect', { x: -half, y: -5, width: L, height: 10, rx: 1.5, fill: c.open ? 'none' : '#ef4444', 'fill-opacity': 0.35, stroke: c.open ? soft : '#ef4444', 'stroke-width': 1.8, 'stroke-dasharray': c.open ? '4 4' : 'none' }));
+        } else if (t === 'faraday') {
+          g.appendChild(elSvg('rect', { x: -16, y: -half, width: 32, height: L, rx: 3, fill: tc.fillBox, stroke: ink, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('line', { x1: -9, y1: 0, x2: 9, y2: 0, stroke: tc.accent, 'stroke-width': 2 }));
+          g.appendChild(elSvg('polyline', { points: '4,-5 9,0 4,5', fill: 'none', stroke: tc.accent, 'stroke-width': 2 }));
+        } else if (t === 'aom') {
+          g.appendChild(elSvg('rect', { x: -half, y: -12, width: L, height: 24, rx: 3, fill: c.active ? '#8b5cf6' : tc.fillBox, 'fill-opacity': c.active ? 0.3 : 1, stroke: c.active ? '#a78bfa' : ink, 'stroke-width': 1.8 }));
+          if (c.active) {
+            for (let x = -half + 8; x <= half - 8; x += 8) {
+              g.appendChild(elSvg('line', { x1: x, y1: -8, x2: x, y2: 8, stroke: '#c4b5fd', 'stroke-width': 1.1, opacity: 0.7 }));
+            }
+          }
+        } else if (t === 'iris' || t === 'pinhole' || t === 'slit') {
+          const ap = Math.min(L - 6, Number(c.aperture || 18)) / 2;
+          g.appendChild(elSvg('line', { x1: -half, y1: 0, x2: -ap, y2: 0, stroke: ink, 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+          g.appendChild(elSvg('line', { x1: ap, y1: 0, x2: half, y2: 0, stroke: ink, 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+          if (t === 'iris') {
+            g.appendChild(elSvg('line', { x1: -ap, y1: -4, x2: -ap, y2: 4, stroke: tc.accent, 'stroke-width': 1.5 }));
+            g.appendChild(elSvg('line', { x1: ap, y1: -4, x2: ap, y2: 4, stroke: tc.accent, 'stroke-width': 1.5 }));
+          }
+        } else if (t === 'beam_dump') {
+          g.appendChild(elSvg('rect', { x: -half, y: -8, width: L, height: 16, rx: 2, fill: '#334155', stroke: ink, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('line', { x1: -half + 6, y1: -3, x2: half - 6, y2: 3, stroke: '#94a3b8', 'stroke-width': 1.2 }));
+          g.appendChild(elSvg('line', { x1: -half + 6, y1: 3, x2: half - 6, y2: -3, stroke: '#94a3b8', 'stroke-width': 1.2 }));
+        } else if (t === 'sample') {
+          const fcol = c.fluor ? wavelengthToHex(c.fluorNm || 637) : ink;
+          g.appendChild(elSvg('rect', { x: -half, y: -5, width: L, height: 10, rx: 1.5, fill: c.fluor ? fcol : tc.fillBox, 'fill-opacity': 0.35, stroke: fcol, 'stroke-width': 1.6 }));
+        } else if (t === 'cube') {
+          g.appendChild(elSvg('rect', { x: -half, y: -half, width: L, height: L, rx: 3, fill: tc.fillBox, stroke: ink, 'stroke-width': 2.2 }));
+          g.appendChild(elSvg('line', { x1: -half, y1: -half, x2: half, y2: half, stroke: soft, 'stroke-width': 1.4 }));
+          g.appendChild(elSvg('line', { x1: half, y1: -half, x2: -half, y2: half, stroke: soft, 'stroke-width': 1.4 }));
+          const mLabel = elSvg('text', { x: 0, y: 3, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: tc.accent });
+          mLabel.textContent = (c.mode || 'split').toUpperCase();
+          g.appendChild(mLabel);
+        } else if (t === 'laser' || t === 'multi_laser') {
+          const anyOn = t === 'laser' ? c.on : (c.channels || []).some((ch) => ch.on);
+          const col = t === 'laser' ? wavelengthToHex(c.wavelength || 532) : '#22c55e';
+          g.appendChild(elSvg('rect', { x: -half, y: -15, width: L - 6, height: 30, rx: 4, fill: tc.fillBox, stroke: anyOn ? col : ink, 'stroke-width': 2 }));
+          g.appendChild(elSvg('rect', { x: half - 6, y: -7, width: 6, height: 14, fill: anyOn ? col : soft }));
+          if (t === 'multi_laser' && Array.isArray(c.channels)) {
+            c.channels.slice(0, 3).forEach((ch, idx) => {
+              const lc = ch.on ? wavelengthToHex(ch.nm) : '#475569';
+              g.appendChild(elSvg('circle', { cx: -half + 11, cy: (idx - 1) * 8, r: 3.1, fill: lc }));
+            });
+          } else {
+            g.appendChild(elSvg('circle', { cx: -half + 11, cy: 0, r: 4, fill: anyOn ? col : '#475569' }));
+          }
+        } else if (t === 'fiber') {
+          const col = wavelengthToHex(c.wavelength || 808);
+          g.appendChild(elSvg('rect', { x: -12, y: -9, width: 26, height: 18, rx: 3, fill: tc.fillBox, stroke: c.on ? col : ink, 'stroke-width': 1.8 }));
+          g.appendChild(elSvg('rect', { x: 14, y: -5, width: 5, height: 10, fill: c.on ? col : soft }));
+          g.appendChild(elSvg('path', { d: 'M -12 0 C -22 0, -22 14, -32 14', fill: 'none', stroke: c.on ? col : soft, 'stroke-width': 2.2 }));
+        } else if (t === 'led') {
+          g.appendChild(elSvg('circle', { cx: 0, cy: 0, r: 15, fill: c.on ? '#fef08a' : tc.fillBox, 'fill-opacity': c.on ? 0.35 : 1, stroke: c.on ? '#f59e0b' : ink, 'stroke-width': 2 }));
+          g.appendChild(elSvg('circle', { cx: 3, cy: 0, r: 5, fill: c.on ? '#f59e0b' : soft }));
+        } else if (DETECTOR_TYPES.includes(t)) {
+          const rec = detectorReadings[c.id];
+          const isLit = rec && rec.totalPower > 0.005;
+          let glowCol = tc.accent;
+          if (isLit) {
+            const topNm = getDominantWavelength(rec);
+            if (topNm) glowCol = wavelengthToHex(topNm);
+          }
+          g.appendChild(elSvg('rect', { x: -16, y: -half, width: 30, height: L, rx: 4, fill: tc.fillBox, stroke: isLit ? glowCol : ink, 'stroke-width': isLit ? 2.4 : 1.8 }));
+          g.appendChild(elSvg('rect', { x: 12, y: -half + 6, width: 5, height: L - 12, rx: 1, fill: isLit ? glowCol : soft }));
+          if (t === 'spectrometer') {
+            g.appendChild(elSvg('polyline', { points: '-10,8 -4,8 -1,-10 3,4 7,-5 10,8', fill: 'none', stroke: isLit ? glowCol : soft, 'stroke-width': 1.5 }));
+          } else if (t === 'camera') {
+            g.appendChild(elSvg('rect', { x: -9, y: -9, width: 16, height: 18, rx: 2, fill: 'none', stroke: isLit ? glowCol : soft, 'stroke-width': 1.4 }));
+            g.appendChild(elSvg('circle', { cx: -1, cy: 0, r: 4, fill: isLit ? glowCol : 'none', 'fill-opacity': 0.35, stroke: isLit ? glowCol : soft, 'stroke-width': 1.3 }));
+          } else if (t === 'wfs') {
+            for (let yy = -10; yy <= 10; yy += 10) {
+              g.appendChild(elSvg('path', { d: `M 4 ${yy - 4} Q -2 ${yy} 4 ${yy + 4}`, fill: 'none', stroke: isLit ? glowCol : soft, 'stroke-width': 1.4 }));
+            }
+          } else if (t === 'powermeter') {
+            g.appendChild(elSvg('path', { d: 'M -10 6 A 10 10 0 0 1 8 6', fill: 'none', stroke: isLit ? glowCol : soft, 'stroke-width': 1.4 }));
+            g.appendChild(elSvg('line', { x1: -1, y1: 6, x2: 5, y2: -4, stroke: isLit ? glowCol : soft, 'stroke-width': 1.5 }));
+          } else if (t === 'apd') {
+            g.appendChild(elSvg('polyline', { points: '-6,-8 2,-1 -3,-1 5,8', fill: 'none', stroke: isLit ? glowCol : soft, 'stroke-width': 1.6 }));
+          }
+        }
+        return g;
+      }
+
+      // Renderizar rayos con separación visual correcta incluso en rayos antiparalelos
+      function renderTracedRays(targetGroup, themeName, isExport = false) {
+        const isDark = themeName === 'dark';
+        const groups = new Map();
+        for (const seg of tracedSegments) {
+          const q = (v) => Math.round(v / 2) * 2;
+          const k1 = `${q(seg.x1)},${q(seg.y1)}_${q(seg.x2)},${q(seg.y2)}`;
+          const k2 = `${q(seg.x2)},${q(seg.y2)}_${q(seg.x1)},${q(seg.y1)}`;
+          const key = groups.has(k2) ? k2 : k1;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(seg);
+        }
+
+        for (const list of groups.values()) {
+          const byNm = new Map();
+          for (const s of list) {
+            const k = Math.round(s.nm);
+            if (!byNm.has(k)) byNm.set(k, { ...s });
+            else byNm.get(k).power += s.power;
+          }
+          const uniqueSegs = Array.from(byNm.values()).sort((a, b) => a.nm - b.nm);
+          const n = uniqueSegs.length;
+
+          // Normal canónica del grupo para que rayos antiparalelos NO se desplacen hacia el mismo lado
+          const refSeg = uniqueSegs[0];
+          let cdx = refSeg.x2 - refSeg.x1, cdy = refSeg.y2 - refSeg.y1;
+          const clen = Math.hypot(cdx, cdy);
+          if (clen < 0.5) continue;
+          if (cdx < -1e-6 || (Math.abs(cdx) <= 1e-6 && cdy < 0)) { cdx = -cdx; cdy = -cdy; }
+          const px = -cdy / clen, py = cdx / clen;
+
+          uniqueSegs.forEach((seg, idx) => {
+            const len = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
+            if (len < 0.5) return;
+            const offset = (state.sim.separateLambda && n > 1) ? (idx - (n - 1) / 2) * 2.6 : 0;
+
+            const x1 = seg.x1 + px * offset, y1 = seg.y1 + py * offset;
+            const x2 = seg.x2 + px * offset, y2 = seg.y2 + py * offset;
+            const col = wavelengthToHex(seg.nm);
+            const opacity = Math.min(1, Math.max(0.26, 0.3 + Math.log10(1 + seg.power) * 0.52));
+            const width = Math.min(3.2, Math.max(1.4, 1.4 + Math.log10(1 + seg.power) * 0.9));
+
+            const attrs = {
+              x1, y1, x2, y2,
+              stroke: col,
+              'stroke-width': width,
+              'stroke-linecap': 'round',
+              opacity
+            };
+            if (isInfrared(seg.nm)) attrs['stroke-dasharray'] = '7 4';
+            if (isDark && !isExport) attrs.filter = 'url(#laser-glow)';
+            targetGroup.appendChild(elSvg('line', attrs));
+
+            if (state.sim.flow && !isExport && len > 24) {
+              targetGroup.appendChild(elSvg('line', {
+                x1, y1, x2, y2,
+                stroke: isDark ? '#ffffff' : col,
+                'stroke-width': Math.max(1.2, width * 0.65),
+                'stroke-linecap': 'round',
+                opacity: isDark ? 0.65 : 0.45,
+                class: 'ray-flow-anim'
+              }));
+            }
+          });
+        }
+      }
+
+      // =========================================================================
+      // 8. RENDER PRINCIPAL (SEPARADO EN LIENZO + ACTUALIZACIÓN NO DESTRUCTIVA)
+      // =========================================================================
+      function formatPower(p) {
+        if (p >= 0.1) return p.toFixed(1) + ' mW';
+        if (p > 0.005) return p.toFixed(3) + ' mW';
+        return '0';
+      }
+
+      function renderCanvasOnly() {
+        runRayTracing();
+
+        const tc = getThemeColors(currentTheme);
+        gridRect.style.display = showGrid ? 'block' : 'none';
+        layerZones.innerHTML = '';
+        layerRays.innerHTML = '';
+        layerComponents.innerHTML = '';
+        layerLabels.innerHTML = '';
+        layerOverlay.innerHTML = '';
+
+        // 1. Zonas
+        for (const z of state.zones) {
+          const isSel = selected && selected.kind === 'zone' && selected.id === z.id;
+          const g = elSvg('g', { class: 'selectable-item' });
+          g.appendChild(elSvg('rect', {
+            x: z.x, y: z.y, width: z.w, height: z.h, rx: 10,
+            fill: z.bg || '#1e3a8a', 'fill-opacity': tc.isDark ? 0.18 : 0.25,
+            stroke: isSel ? tc.accent : (z.border || tc.inkSoft),
+            'stroke-width': isSel ? 2 : 1.5, 'stroke-dasharray': '7 5'
+          }));
+          const titleEl = elSvg('text', { x: z.x + 12, y: z.y + 20, 'font-size': 12, 'font-weight': 600, fill: z.border || tc.inkSoft });
+          titleEl.textContent = z.title || 'Zona';
+          g.appendChild(titleEl);
+
+          g.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || spacePressed) return;
+            e.stopPropagation();
+            selected = { kind: 'zone', id: z.id };
+            openRightPanel();
+            const pt = getWorldPoint(e);
+            dragState = { kind: 'zone', id: z.id, startX: pt.x, startY: pt.y, origX: z.x, origY: z.y, moved: false };
+            render();
+          });
+          layerZones.appendChild(g);
+
+          if (isSel) {
+            const rh = elSvg('rect', { x: z.x + z.w - 6, y: z.y + z.h - 6, width: 12, height: 12, rx: 2, fill: tc.fillBox, stroke: tc.accent, 'stroke-width': 2, class: 'resize-handle' });
+            rh.addEventListener('pointerdown', (e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              dragState = { kind: 'zone-resize', id: z.id, moved: false };
+            });
+            layerOverlay.appendChild(rh);
+          }
+        }
+
+        // 2. Rayos trazados en tiempo real
+        renderTracedRays(layerRays, currentTheme, false);
+
+        // 3. Componentes y Etiquetas
+        for (const c of state.components) {
+          const isSel = selected && selected.kind === 'component' && selected.id === c.id;
+          const compG = elSvg('g', { transform: `translate(${c.x}, ${c.y})`, class: 'selectable-item' });
+
+          const ringR = (c.length || 50) / 2 + 8;
+          compG.appendChild(elSvg('circle', {
+            cx: 0, cy: 0, r: ringR,
+            class: isSel ? '' : 'hover-ring',
+            fill: isSel ? 'rgba(56,189,248,0.12)' : 'rgba(56,189,248,0.05)',
+            stroke: tc.accent, 'stroke-width': isSel ? 1.6 : 1,
+            'stroke-dasharray': isSel ? '4 3' : 'none', opacity: isSel ? 1 : 0
+          }));
+
+          if (c.type !== 'text') {
+            const rotG = elSvg('g', { transform: `rotate(${c.angle || 0})` });
+            rotG.appendChild(buildSymbolGeometry(c, currentTheme));
+            compG.appendChild(rotG);
+            compG.appendChild(elSvg('circle', { cx: 0, cy: 0, r: Math.max(22, (c.length || 50) / 2), fill: 'transparent' }));
+          } else {
+            compG.appendChild(elSvg('rect', { x: -36, y: -12, width: 72, height: 24, fill: 'transparent' }));
+          }
+
+          compG.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || spacePressed) return;
+            e.stopPropagation();
+            selected = { kind: 'component', id: c.id };
+            openRightPanel();
+            const pt = getWorldPoint(e);
+            dragState = { kind: 'component', id: c.id, startX: pt.x, startY: pt.y, origX: c.x, origY: c.y, moved: false };
+            render();
+          });
+
+          // Doble clic: conmutación rápida
+          compG.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (c.type === 'flip_mirror') {
+              c.state = c.state === 'in' ? 'out' : 'in';
+              pushHistory(); render();
+              showToast(`${c.label}: ${c.state === 'in' ? 'IN (activo)' : 'OUT (retirado)'}`);
+            } else if (c.type === 'laser' || c.type === 'fiber' || c.type === 'led') {
+              c.on = !c.on;
+              pushHistory(); render();
+              showToast(`${c.label}: ${c.on ? 'ENCENDIDO' : 'APAGADO'}`);
+            } else if (c.type === 'multi_laser') {
+              const anyOn = c.channels.some((ch) => ch.on);
+              c.channels.forEach((ch) => { ch.on = !anyOn; });
+              pushHistory(); render();
+              showToast(`${c.label}: ${!anyOn ? 'TODOS ON' : 'TODOS OFF'}`);
+            } else if (c.type === 'shutter') {
+              c.open = !c.open;
+              pushHistory(); render();
+              showToast(`${c.label}: ${c.open ? 'ABIERTO' : 'CERRADO'}`);
+            } else if (c.type === 'aom') {
+              c.active = !c.active;
+              pushHistory(); render();
+              showToast(`${c.label}: ${c.active ? 'ACTIVO (RF ON)' : 'INACTIVO (RF OFF)'}`);
+            } else if (c.type === 'cube') {
+              const modes = ['split', 'right', 'up', 'absorb'];
+              c.mode = modes[(modes.indexOf(c.mode || 'split') + 1) % modes.length];
+              pushHistory(); render();
+              showToast(`CUBO modo: ${c.mode.toUpperCase()}`);
+            }
+          });
+
+          layerComponents.appendChild(compG);
+
+          // Manija de rotación interactiva
+          if (isSel && c.type !== 'text') {
+            const handleDist = (c.length || 50) / 2 + 28;
+            const rad = deg2rad(c.angle || 0);
+            const hx = c.x + Math.cos(rad) * handleDist;
+            const hy = c.y + Math.sin(rad) * handleDist;
+
+            layerOverlay.appendChild(elSvg('line', {
+              x1: c.x, y1: c.y, x2: hx, y2: hy,
+              stroke: tc.accent, 'stroke-width': 1.5, 'stroke-dasharray': '3 2', 'pointer-events': 'none'
+            }));
+            const rh = elSvg('circle', {
+              cx: hx, cy: hy, r: 6.5,
+              fill: tc.fillBox, stroke: tc.accent, 'stroke-width': 2.2, class: 'rotate-handle'
+            });
+            rh.addEventListener('pointerdown', (e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              dragState = { kind: 'rotate', id: c.id, moved: false };
+            });
+            layerOverlay.appendChild(rh);
+
+            if (dragState && dragState.kind === 'rotate' && dragState.id === c.id) {
+              const angTxt = elSvg('text', { x: hx + 12, y: hy - 8, 'font-size': 11, 'font-weight': 700, fill: tc.accent });
+              angTxt.textContent = `${Math.round(c.angle || 0)}°`;
+              layerOverlay.appendChild(angTxt);
+            }
+          }
+
+          // Etiqueta del componente
+          if (c.label && c.showLabel !== false) {
+            const lx = c.x + (c.labelDx || 0);
+            const ly = c.y + (c.labelDy || 0);
+            const txt = elSvg('text', {
+              x: lx, y: ly,
+              'text-anchor': 'middle', 'dominant-baseline': 'middle',
+              'font-size': c.type === 'text' ? 14 : 12.5,
+              'font-weight': c.type === 'text' ? 500 : 600,
+              fill: tc.ink, class: 'label-draggable'
+            });
+            txt.textContent = c.label;
+            txt.addEventListener('pointerdown', (e) => {
+              if (e.button !== 0 || spacePressed) return;
+              e.stopPropagation();
+              selected = { kind: 'component', id: c.id };
+              openRightPanel();
+              const pt = getWorldPoint(e);
+              dragState = {
+                kind: c.type === 'text' ? 'component' : 'label',
+                id: c.id, startX: pt.x, startY: pt.y,
+                origX: c.type === 'text' ? c.x : (c.labelDx || 0),
+                origY: c.type === 'text' ? c.y : (c.labelDy || 0),
+                moved: false
+              };
+              render();
+            });
+            layerLabels.appendChild(txt);
+          }
+
+          // Badge en vivo de potencia en detectores
+          if (state.sim.showBadges && detectorReadings[c.id]) {
+            const rec = detectorReadings[c.id];
+            if (rec.totalPower > 0.005) {
+              const nms = Object.keys(rec.byNm).map((k) => `${k}nm`).join('+');
+              const txtVal = `${formatPower(rec.totalPower)} (${nms})`;
+              const bx = c.x + (c.labelDx || 0);
+              const by = c.y + (c.labelDy || 0) + 17;
+              const estW = Math.max(74, txtVal.length * 6.2 + 12);
+              const bg = elSvg('rect', {
+                x: bx - estW / 2, y: by - 9, width: estW, height: 18, rx: 5,
+                fill: tc.isDark ? '#0f172a' : '#ffffff',
+                stroke: tc.accent, 'stroke-width': 1.2, opacity: 0.94
+              });
+              const bTxt = elSvg('text', {
+                x: bx, y: by + 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle',
+                'font-size': 10, 'font-weight': 700, fill: tc.accent
+              });
+              bTxt.textContent = txtVal;
+              layerLabels.appendChild(bg);
+              layerLabels.appendChild(bTxt);
+            }
+          }
+        }
+
+        updateLiveDetectorReadouts();
+      }
+
+      // Actualiza lecturas de detectores en vivo SIN destruir los controles del DOM
+      function updateLiveDetectorReadouts() {
+        simDock.querySelectorAll('.det-chip[data-detid]').forEach((chip) => {
+          const rec = detectorReadings[chip.dataset.detid];
+          if (!rec) return;
+          const lit = rec.totalPower > 0.005;
+          const topNm = lit ? getDominantWavelength(rec) : null;
+          const dotCol = topNm ? wavelengthToHex(topNm) : '#475569';
+          chip.classList.toggle('lit', lit);
+          const dot = chip.querySelector('.led-dot');
+          if (dot) {
+            dot.style.background = dotCol;
+            dot.style.boxShadow = lit ? `0 0 7px ${dotCol}` : '';
+          }
+          const val = chip.querySelector('.det-val');
+          if (val) val.textContent = lit ? formatPower(rec.totalPower).replace(' ', '') : '0';
+        });
+
+        // Si el inspector muestra un detector seleccionado, actualizar su caja de lectura en vivo
+        const detBox = document.getElementById('insp-det-live');
+        if (detBox && selected && selected.kind === 'component' && detectorReadings[selected.id]) {
+          detBox.innerHTML = buildDetectorLiveHtml(detectorReadings[selected.id]);
+        }
+      }
+
+      function render(opts = {}) {
+        renderCanvasOnly();
+        if (opts.skipDock !== true) renderSimDock();
+        if (opts.skipInspector !== true) renderInspector();
+      }
+
+      // =========================================================================
+      // 9. BARRA RÁPIDA DE SIMULACIÓN (LÁSERES, FLIPS, CUBO, DETECTORES)
+      // =========================================================================
+      function renderSimDock() {
+        simDock.innerHTML = '';
+
+        // Sección 1: Láseres
+        const secLasers = document.createElement('div');
+        secLasers.className = 'dock-sec';
+        secLasers.innerHTML = `<span class="dock-title">Láseres:</span>`;
+
+        const allOnBtn = document.createElement('button');
+        allOnBtn.className = 'pill-btn';
+        allOnBtn.textContent = 'Todos ON';
+        allOnBtn.addEventListener('click', () => {
+          state.components.forEach((c) => {
+            if (c.type === 'laser' || c.type === 'fiber' || c.type === 'led') c.on = true;
+            if (c.type === 'multi_laser') c.channels.forEach((ch) => { ch.on = true; });
+          });
+          pushHistory(); render();
+        });
+        secLasers.appendChild(allOnBtn);
+
+        const allOffBtn = document.createElement('button');
+        allOffBtn.className = 'pill-btn';
+        allOffBtn.textContent = 'OFF';
+        allOffBtn.addEventListener('click', () => {
+          state.components.forEach((c) => {
+            if (c.type === 'laser' || c.type === 'fiber' || c.type === 'led') c.on = false;
+            if (c.type === 'multi_laser') c.channels.forEach((ch) => { ch.on = false; });
+          });
+          pushHistory(); render();
+        });
+        secLasers.appendChild(allOffBtn);
+
+        for (const c of state.components) {
+          if (c.type === 'multi_laser') {
+            c.channels.forEach((ch) => {
+              const col = wavelengthToHex(ch.nm);
+              const btn = document.createElement('button');
+              btn.className = `pill-btn ${ch.on ? 'on' : ''}`;
+              btn.innerHTML = `<span class="led-dot" style="background:${ch.on ? col : '#475569'};${ch.on ? `box-shadow:0 0 8px ${col}` : ''}"></span>${ch.nm} nm`;
+              btn.addEventListener('click', () => { ch.on = !ch.on; pushHistory(); render(); });
+              secLasers.appendChild(btn);
+            });
+          } else if (c.type === 'laser' || c.type === 'fiber' || c.type === 'led') {
+            const col = c.type === 'led' ? '#f59e0b' : wavelengthToHex(c.wavelength || 532);
+            const btn = document.createElement('button');
+            btn.className = `pill-btn ${c.on ? 'on' : ''}`;
+            btn.innerHTML = `<span class="led-dot" style="background:${c.on ? col : '#475569'};${c.on ? `box-shadow:0 0 8px ${col}` : ''}"></span>${escapeHtml(c.label || c.type)} ${c.wavelength ? c.wavelength + 'nm' : ''}`;
+            btn.addEventListener('click', () => { c.on = !c.on; pushHistory(); render(); });
+            secLasers.appendChild(btn);
+          }
+        }
+        simDock.appendChild(secLasers);
+
+        // Sección 2: Flips, Shutters y AOMs
+        const switches = state.components.filter((c) => c.type === 'flip_mirror' || c.type === 'shutter' || c.type === 'aom');
+        if (switches.length > 0) {
+          const secFlips = document.createElement('div');
+          secFlips.className = 'dock-sec';
+          secFlips.innerHTML = `<span class="dock-title">Flips:</span>`;
+          for (const f of switches) {
+            const active = f.type === 'flip_mirror' ? f.state === 'in' : (f.type === 'shutter' ? !f.open : !!f.active);
+            const btn = document.createElement('button');
+            btn.className = `pill-btn ${active ? 'on' : ''}`;
+            const statusText = f.type === 'flip_mirror' ? (active ? 'IN' : 'OUT') : (f.type === 'shutter' ? (f.open ? 'OPEN' : 'LOCK') : (f.active ? 'ON' : 'OFF'));
+            btn.textContent = `${f.label || f.type}: ${statusText}`;
+            btn.addEventListener('click', () => {
+              if (f.type === 'flip_mirror') f.state = f.state === 'in' ? 'out' : 'in';
+              else if (f.type === 'shutter') f.open = !f.open;
+              else if (f.type === 'aom') f.active = !f.active;
+              pushHistory(); render();
+            });
+            secFlips.appendChild(btn);
+          }
+          simDock.appendChild(secFlips);
+        }
+
+        // Sección 3: Cubo
+        const cubo = state.components.find((c) => c.type === 'cube');
+        if (cubo) {
+          const secCubo = document.createElement('div');
+          secCubo.className = 'dock-sec';
+          secCubo.innerHTML = `<span class="dock-title">CUBO:</span>`;
+          [['split', 'Ambos'], ['right', 'Derecha'], ['up', 'Arriba'], ['absorb', 'Muestra']].forEach(([m, lbl]) => {
+            const btn = document.createElement('button');
+            btn.className = `pill-btn ${(cubo.mode || 'split') === m ? 'on' : ''}`;
+            btn.textContent = lbl;
+            btn.addEventListener('click', () => { cubo.mode = m; pushHistory(); render(); });
+            secCubo.appendChild(btn);
+          });
+          simDock.appendChild(secCubo);
+        }
+
+        // Sección 4: Detectores en vivo
+        const dets = state.components.filter((c) => detectorReadings[c.id]);
+        if (dets.length > 0) {
+          const secDets = document.createElement('div');
+          secDets.className = 'dock-sec';
+          secDets.innerHTML = `<span class="dock-title">Detectores:</span>`;
+          for (const d of dets) {
+            const rec = detectorReadings[d.id];
+            const lit = rec.totalPower > 0.005;
+            const topNm = lit ? getDominantWavelength(rec) : null;
+            const dotCol = topNm ? wavelengthToHex(topNm) : '#475569';
+            const chip = document.createElement('button');
+            chip.className = `det-chip ${lit ? 'lit' : ''}`;
+            chip.dataset.detid = d.id;
+            chip.innerHTML = `<span class="led-dot" style="background:${dotCol};${lit ? `box-shadow:0 0 7px ${dotCol}` : ''}"></span><span>${escapeHtml(d.label || d.type)}</span><span class="det-val">${lit ? formatPower(rec.totalPower).replace(' ', '') : '0'}</span>`;
+            chip.addEventListener('click', () => {
+              selected = { kind: 'component', id: d.id };
+              openRightPanel(); render();
+            });
+            secDets.appendChild(chip);
+          }
+          simDock.appendChild(secDets);
+        }
+      }
+
+      // =========================================================================
+      // 10. BIBLIOTECA IZQUIERDA (8 CATEGORÍAS + BUSCADOR + DRAG & CLICK)
+      // =========================================================================
+      const paletteCategoriesEl = document.getElementById('palette-categories');
+      const paletteSearchEl = document.getElementById('palette-search');
+      const paletteSearchClear = document.getElementById('palette-search-clear');
+
+      function addCatalogItemAt(item, x, y) {
+        if (item.special === 'zone') {
+          const nz = { id: uid('z'), x: snapVal(x - 110), y: snapVal(y - 75), w: 220, h: 150, title: 'Zona Óptica', border: '#64748b', bg: '#3b82f6' };
+          state.zones.push(nz);
+          selected = { kind: 'zone', id: nz.id };
+          openRightPanel(); pushHistory(); render();
+          return;
+        }
+        const comp = {
+          id: uid('c'), type: item.type, x: snapVal(x), y: snapVal(y), showLabel: true,
+          ...deepClone(item.def)
+        };
+        state.components.push(comp);
+        selected = { kind: 'component', id: comp.id };
+        openRightPanel(); pushHistory(); render();
+      }
+
+      function renderPalette(filterText = '') {
+        const q = filterText.trim().toLowerCase();
+        paletteCategoriesEl.innerHTML = '';
+
+        for (const cat of CATALOG) {
+          const matched = q
+            ? cat.items.filter((it) => it.name.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q) || it.type.toLowerCase().includes(q))
+            : cat.items;
+          if (matched.length === 0) continue;
+
+          const isOpen = q ? true : cat.open;
+          const wrap = document.createElement('div');
+          wrap.className = 'cat-card';
+
+          const header = document.createElement('button');
+          header.className = 'cat-header';
+          header.innerHTML = `<span>${cat.name}</span><span>${isOpen ? '▾' : '▸'}</span>`;
+          header.addEventListener('click', () => {
+            cat.open = !cat.open;
+            renderPalette(paletteSearchEl.value);
+          });
+          wrap.appendChild(header);
+
+          if (isOpen) {
+            const list = document.createElement('div');
+            list.className = 'cat-items';
+            for (const item of matched) {
+              const btn = document.createElement('div');
+              btn.draggable = true;
+              btn.className = 'palette-item';
+              btn.innerHTML = `<span class="palette-tag">${escapeHtml(item.tag)}</span><span class="palette-name">${escapeHtml(item.name)}</span>`;
+              btn.addEventListener('click', () => addCatalogItemAt(item, cam.x + cam.w / 2, cam.y + cam.h / 2));
+              btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('application/x-optical-item', JSON.stringify(item)));
+              list.appendChild(btn);
+            }
+            wrap.appendChild(list);
+          }
+          paletteCategoriesEl.appendChild(wrap);
+        }
+      }
+
+      paletteSearchEl.addEventListener('input', () => {
+        const v = paletteSearchEl.value;
+        paletteSearchClear.classList.toggle('hidden', !v);
+        renderPalette(v);
+      });
+      paletteSearchClear.addEventListener('click', () => {
+        paletteSearchEl.value = ''; paletteSearchClear.classList.add('hidden'); renderPalette('');
+      });
+
+      canvasContainer.addEventListener('dragover', (e) => e.preventDefault());
+      canvasContainer.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const raw = e.dataTransfer.getData('application/x-optical-item');
+        if (!raw) return;
+        try {
+          const item = JSON.parse(raw);
+          const pt = getWorldPoint(e);
+          addCatalogItemAt(item, pt.x, pt.y);
+        } catch (_) {}
+      });
+
+      // =========================================================================
+      // 11. INSPECTOR DERECHO (TODOS LOS COMPONENTES, SIN PÉRDIDA DE FOCO)
+      // =========================================================================
+      function openRightPanel() { rightPanel.classList.remove('hidden'); }
+
+      function buildDetectorLiveHtml(rec) {
+        const rows = Object.entries(rec.byNm).map(([nm, pwr]) => `
+          <div class="insp-row">
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="led-dot" style="background:${wavelengthToHex(nm)}"></span>${nm} nm</span>
+            <span class="insp-mono">${pwr >= 0.01 ? pwr.toFixed(2) : pwr.toFixed(4)} mW · ${escapeHtml(rec.pols[nm] || 'No pol.')}</span>
+          </div>`).join('') || '<span class="insp-mono">Sin señal incidente (apuntá la cara frontal hacia el haz)</span>';
+        return `<div class="insp-row"><span class="insp-label">Potencia Total</span><span class="insp-mono" style="color:var(--accent-text);font-weight:700;">${rec.totalPower >= 0.01 ? rec.totalPower.toFixed(2) : rec.totalPower.toFixed(4)} mW</span></div>${rows}`;
+      }
+
+      function renderInspector() {
+        if (!selected) {
+          inspectorContent.innerHTML = `
+            <div class="insp-head">
+              <span class="insp-title">Inspector Óptico</span>
+              <button id="btn-close-insp" class="icon-btn" style="width:24px;height:24px;">✕</button>
+            </div>
+            <div class="empty-card">
+              Seleccioná cualquier componente para ver su función física y ajustar su ángulo, posición y parámetros (λ, potencia, polarización, R/T, corte dicroico, focal, índice n, paso de red, apertura, fluorescencia).
+            </div>
+          `;
+          document.getElementById('btn-close-insp')?.addEventListener('click', () => rightPanel.classList.add('hidden'));
+          return;
+        }
+
+        if (selected.kind === 'zone') {
+          const z = state.zones.find((x) => x.id === selected.id);
+          if (!z) { selected = null; renderInspector(); return; }
+          inspectorContent.innerHTML = `
+            <div class="insp-head">
+              <span class="insp-title">Zona / Agrupación</span>
+              <button id="btn-close-insp" class="icon-btn" style="width:24px;height:24px;">✕</button>
+            </div>
+            <div class="insp-field"><label class="insp-label">Título</label><input id="insp-ztitle" class="insp-input" type="text" value="${escapeHtml(z.title || '')}" /></div>
+            <div class="insp-grid-2">
+              <div class="insp-field"><label class="insp-label">Borde</label><input id="insp-zborder" class="insp-color" type="color" value="${z.border || '#64748b'}" /></div>
+              <div class="insp-field"><label class="insp-label">Fondo</label><input id="insp-zbg" class="insp-color" type="color" value="${z.bg || '#3b82f6'}" /></div>
+            </div>
+            <div class="insp-actions">
+              <button id="insp-dup" class="btn-soft">Duplicar</button>
+              <button id="insp-delete" class="btn-danger">Eliminar</button>
+            </div>
+          `;
+          document.getElementById('btn-close-insp').addEventListener('click', () => rightPanel.classList.add('hidden'));
+          document.getElementById('insp-ztitle').addEventListener('input', (e) => { z.title = e.target.value; renderCanvasOnly(); });
+          document.getElementById('insp-ztitle').addEventListener('change', pushHistory);
+          document.getElementById('insp-zborder').addEventListener('input', (e) => { z.border = e.target.value; renderCanvasOnly(); });
+          document.getElementById('insp-zborder').addEventListener('change', pushHistory);
+          document.getElementById('insp-zbg').addEventListener('input', (e) => { z.bg = e.target.value; renderCanvasOnly(); });
+          document.getElementById('insp-zbg').addEventListener('change', pushHistory);
+          document.getElementById('insp-dup').addEventListener('click', duplicateSelected);
+          document.getElementById('insp-delete').addEventListener('click', deleteSelected);
+          return;
+        }
+
+        const c = state.components.find((x) => x.id === selected.id);
+        if (!c) { selected = null; renderInspector(); return; }
+
+        let physHtml = '';
+        const hint = COMPONENT_HINTS[c.type] || '';
+
+        if (c.type === 'laser' || c.type === 'fiber') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Estado del láser</span>
+                <button id="phys-on" class="chip-btn ${c.on ? 'active' : ''}" style="padding:4px 12px;">${c.on ? 'ENCENDIDO' : 'APAGADO'}</button>
+              </div>
+              <div class="insp-grid-2">
+                <div class="insp-field"><label class="insp-label">λ (nm)</label><input id="phys-nm" class="insp-input" type="number" min="380" max="1550" value="${c.wavelength || 532}" /></div>
+                <div class="insp-field"><label class="insp-label">Potencia (mW)</label><input id="phys-pwr" class="insp-input" type="number" min="1" max="500" value="${c.power || 20}" /></div>
+              </div>
+              <div class="insp-field">
+                <label class="insp-label">Polarización</label>
+                <select id="phys-pol" class="insp-select">
+                  <option value="unpol" ${c.pol === 'unpol' ? 'selected' : ''}>No polarizado</option>
+                  <option value="0" ${c.pol === 0 ? 'selected' : ''}>Lineal P (0°)</option>
+                  <option value="45" ${c.pol === 45 ? 'selected' : ''}>Lineal 45°</option>
+                  <option value="90" ${c.pol === 90 ? 'selected' : ''}>Lineal S (90°)</option>
+                  <option value="circ" ${c.pol === 'circ' ? 'selected' : ''}>Circular</option>
+                </select>
+              </div>
+            </div>`;
+        } else if (c.type === 'multi_laser') {
+          physHtml = `<div class="insp-box"><span class="insp-label">Canales colineales (λ / mW)</span>` +
+            c.channels.map((ch, i) => `
+              <div class="insp-row" style="gap:5px;">
+                <button data-ch="${i}" class="chip-btn ch-toggle ${ch.on ? 'active' : ''}" style="min-width:46px;">${ch.on ? 'ON' : 'OFF'}</button>
+                <input data-ch="${i}" class="insp-input ch-nm" type="number" min="380" max="1550" value="${ch.nm}" style="width:68px;" title="Longitud de onda (nm)" />
+                <input data-ch="${i}" class="insp-input ch-pwr" type="number" min="1" max="200" value="${ch.power}" style="width:58px;" title="Potencia (mW)" />
+                <span class="insp-mono">mW</span>
+              </div>`).join('') + `
+              <div class="insp-field">
+                <label class="insp-label">Polarización</label>
+                <select id="phys-pol" class="insp-select">
+                  <option value="unpol" ${c.pol === 'unpol' ? 'selected' : ''}>No polarizado</option>
+                  <option value="0" ${c.pol === 0 ? 'selected' : ''}>Lineal P (0°)</option>
+                  <option value="45" ${c.pol === 45 ? 'selected' : ''}>Lineal 45°</option>
+                  <option value="90" ${c.pol === 90 ? 'selected' : ''}>Lineal S (90°)</option>
+                  <option value="circ" ${c.pol === 'circ' ? 'selected' : ''}>Circular</option>
+                </select>
+              </div>
+            </div>`;
+        } else if (c.type === 'led') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Estado LED</span>
+                <button id="phys-on" class="chip-btn ${c.on ? 'active' : ''}" style="padding:4px 12px;">${c.on ? 'ENCENDIDO' : 'APAGADO'}</button>
+              </div>
+              <div class="insp-field"><label class="insp-label">Potencia total (mW)</label><input id="phys-pwr" class="insp-input" type="number" min="1" max="200" value="${c.power || 15}" /></div>
+              <div class="insp-row"><label class="insp-label">Divergencia (±°)</label><span id="val-div" class="insp-mono">${c.divergence || 14}°</span></div>
+              <input id="phys-div" class="insp-range" type="range" min="2" max="40" step="1" value="${c.divergence || 14}" />
+            </div>`;
+        } else if (c.type === 'mirror') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Reflectividad</label><span id="val-refl" class="insp-mono">${c.reflectivity ?? 99}%</span></div>
+              <input id="phys-refl" class="insp-range" type="range" min="10" max="100" step="1" value="${c.reflectivity ?? 99}" />
+            </div>`;
+        } else if (c.type === 'flip_mirror') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Posición Flip</span>
+                <button id="phys-flip" class="chip-btn ${c.state === 'in' ? 'active' : ''}" style="padding:4px 12px;">${c.state === 'in' ? 'IN (en haz)' : 'OUT (retirado)'}</button>
+              </div>
+              <div class="insp-row"><label class="insp-label">Reflectividad</label><span id="val-refl" class="insp-mono">${c.reflectivity ?? 99}%</span></div>
+              <input id="phys-refl" class="insp-range" type="range" min="10" max="100" step="1" value="${c.reflectivity ?? 99}" />
+            </div>`;
+        } else if (c.type === 'galvo') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Oscilación Galvo</span>
+                <button id="phys-osc" class="chip-btn ${c.oscillate ? 'active' : ''}" style="padding:4px 10px;">${c.oscillate ? 'Oscilando' : 'Fijo'}</button>
+              </div>
+              <div class="insp-row"><label class="insp-label">Amplitud (±°)</label><span id="val-amp" class="insp-mono">${c.oscAmp || 12}°</span></div>
+              <input id="phys-amp" class="insp-range" type="range" min="2" max="35" step="1" value="${c.oscAmp || 12}" />
+            </div>`;
+        } else if (c.type === 'grating') {
+          const pitch = Number(c.pitch || 1600);
+          const lpmm = Math.round(1e6 / pitch);
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Paso de red (d)</label><span id="val-pitch" class="insp-mono">${pitch} nm (${lpmm} l/mm)</span></div>
+              <input id="phys-pitch" class="insp-range" type="range" min="600" max="3000" step="50" value="${pitch}" />
+            </div>`;
+        } else if (c.type === 'prism_90' || c.type === 'prism_60') {
+          const ior = Number(c.ior || (c.type === 'prism_60' ? 1.46 : 1.52));
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Índice de refracción n(D)</label><span id="val-ior" class="insp-mono">${ior.toFixed(2)}</span></div>
+              <input id="phys-ior" class="insp-range" type="range" min="1.30" max="2.00" step="0.02" value="${ior}" />
+            </div>`;
+        } else if (c.type === 'bs') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Reflectividad (R / T)</label><span id="val-r" class="insp-mono">${c.R ?? 50}% / ${100 - (c.R ?? 50)}%</span></div>
+              <input id="phys-r" class="insp-range" type="range" min="0" max="100" step="5" value="${c.R ?? 50}" />
+            </div>`;
+        } else if (c.type === 'dichroic') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-grid-2">
+                <button id="phys-dm-sp" class="chip-btn ${c.mode !== 'lp' ? 'active' : ''}">Shortpass</button>
+                <button id="phys-dm-lp" class="chip-btn ${c.mode === 'lp' ? 'active' : ''}">Longpass</button>
+              </div>
+              <div class="insp-row"><label class="insp-label">Corte λc (nm)</label><span id="val-cut" class="insp-mono">${c.cutoff || 615} nm</span></div>
+              <input id="phys-cut" class="insp-range" type="range" min="400" max="1000" step="5" value="${c.cutoff || 615}" />
+            </div>`;
+        } else if (c.type === 'lens_conv' || c.type === 'lens_div' || c.type === 'lens_achromat' || c.type === 'objective' || c.type === 'concave_mirror') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Distancia focal f</label><span id="val-f" class="insp-mono">${c.focal || 120} px</span></div>
+              <input id="phys-f" class="insp-range" type="range" min="30" max="350" step="10" value="${Math.abs(c.focal || 120)}" />
+            </div>`;
+        } else if (c.type === 'beam_expander') {
+          const mag = Number(c.mag || 2);
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Aumento M (ancho / ángulo⁻¹)</label><span id="val-mag" class="insp-mono">${mag.toFixed(1)}x</span></div>
+              <input id="phys-mag" class="insp-range" type="range" min="0.5" max="4.0" step="0.25" value="${mag}" />
+            </div>`;
+        } else if (c.type === 'polarizer' || c.type === 'hwp' || c.type === 'qwp') {
+          const axis = Number(c.axis || 0);
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">${c.type === 'polarizer' ? 'Eje de transmisión α' : 'Eje rápido α'}</label><span id="val-axis" class="insp-mono">${axis}°</span></div>
+              <input id="phys-axis" class="insp-range" type="range" min="0" max="180" step="5" value="${axis}" />
+            </div>`;
+        } else if (c.type === 'aom') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Señal RF (Modulación)</span>
+                <button id="phys-aom-on" class="chip-btn ${c.active ? 'active' : ''}" style="padding:4px 12px;">${c.active ? 'ACTIVO' : 'APAGADO'}</button>
+              </div>
+              <div class="insp-row"><label class="insp-label">Deflexión orden +1</label><span id="val-defl" class="insp-mono">${c.deflectDeg || 14}°</span></div>
+              <input id="phys-defl" class="insp-range" type="range" min="-30" max="30" step="1" value="${c.deflectDeg || 14}" />
+              <div class="insp-row"><label class="insp-label">Eficiencia difracción</label><span id="val-eff" class="insp-mono">${c.eff || 60}%</span></div>
+              <input id="phys-eff" class="insp-range" type="range" min="0" max="95" step="5" value="${c.eff || 60}" />
+            </div>`;
+        } else if (c.type === 'sample') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Transmisión</label><span id="val-tr" class="insp-mono">${c.trans ?? 50}%</span></div>
+              <input id="phys-tr" class="insp-range" type="range" min="0" max="100" step="5" value="${c.trans ?? 50}" />
+              <div class="insp-row"><label class="insp-label">Reflexión</label><span id="val-srf" class="insp-mono">${c.refl ?? 20}%</span></div>
+              <input id="phys-srf" class="insp-range" type="range" min="0" max="100" step="5" value="${c.refl ?? 20}" />
+              <div class="insp-row">
+                <span class="insp-label">Fluorescencia (Stokes)</span>
+                <button id="phys-fluor" class="chip-btn ${c.fluor ? 'active' : ''}" style="padding:4px 10px;">${c.fluor ? 'ACTIVA' : 'OFF'}</button>
+              </div>
+              <div class="insp-grid-2">
+                <div class="insp-field"><label class="insp-label">λ emisión (nm)</label><input id="phys-fnm" class="insp-input" type="number" min="420" max="1200" value="${c.fluorNm || 637}" /></div>
+                <div class="insp-field">
+                  <label class="insp-label">Dirección</label>
+                  <select id="phys-fmode" class="insp-select">
+                    <option value="both" ${(c.fluorMode || 'both') === 'both' ? 'selected' : ''}>Ambos</option>
+                    <option value="forward" ${c.fluorMode === 'forward' ? 'selected' : ''}>Adelante</option>
+                    <option value="epi" ${c.fluorMode === 'epi' ? 'selected' : ''}>Epi (atrás)</option>
+                  </select>
+                </div>
+              </div>
+            </div>`;
+        } else if (c.type === 'iris' || c.type === 'pinhole' || c.type === 'slit') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Apertura</label><span id="val-ap" class="insp-mono">${c.aperture || 18} px</span></div>
+              <input id="phys-ap" class="insp-range" type="range" min="4" max="46" step="2" value="${c.aperture || 18}" />
+            </div>`;
+        } else if (c.type === 'cube') {
+          physHtml = `
+            <div class="insp-box">
+              <label class="insp-label">Modo del Cubo</label>
+              <div class="insp-grid-2">
+                ${[['split', 'Ambos (50/50)'], ['right', 'Solo Derecha'], ['up', 'Solo Arriba'], ['absorb', 'Absorber']].map(([m, lb]) => `<button data-cm="${m}" class="chip-btn cm-btn ${(c.mode || 'split') === m ? 'active' : ''}">${lb}</button>`).join('')}
+              </div>
+            </div>`;
+        } else if (c.type === 'shutter') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row">
+                <span class="insp-label">Obturador</span>
+                <button id="phys-sh" class="chip-btn ${c.open ? 'active' : ''}" style="padding:4px 12px;">${c.open ? 'ABIERTO' : 'CERRADO'}</button>
+              </div>
+            </div>`;
+        } else if (c.type === 'filter_bp' || c.type === 'filter_notch') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-grid-2">
+                <div class="insp-field"><label class="insp-label">Centro λ0 (nm)</label><input id="phys-fc" class="insp-input" type="number" value="${c.center || 532}" /></div>
+                <div class="insp-field"><label class="insp-label">Ancho Δλ (nm)</label><input id="phys-fbw" class="insp-input" type="number" value="${c.bw || 25}" /></div>
+              </div>
+            </div>`;
+        } else if (c.type === 'filter_lp' || c.type === 'filter_sp') {
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Corte λc</label><span id="val-cut" class="insp-mono">${c.cutoff || 600} nm</span></div>
+              <input id="phys-cut" class="insp-range" type="range" min="400" max="1000" step="5" value="${c.cutoff || 600}" />
+            </div>`;
+        } else if (c.type === 'filter_nd') {
+          const od = Number(c.od ?? 0.5);
+          physHtml = `
+            <div class="insp-box">
+              <div class="insp-row"><label class="insp-label">Densidad Óptica (OD)</label><span id="val-od" class="insp-mono">${od.toFixed(1)} (T=${(Math.pow(10, -od) * 100).toFixed(1)}%)</span></div>
+              <input id="phys-od" class="insp-range" type="range" min="0.1" max="3" step="0.1" value="${od}" />
+            </div>`;
+        } else if (detectorReadings[c.id]) {
+          physHtml = `<div id="insp-det-live" class="insp-box">${buildDetectorLiveHtml(detectorReadings[c.id])}</div>`;
+        }
+
+        inspectorContent.innerHTML = `
+          <div class="insp-head">
+            <span class="insp-title">${escapeHtml(c.type)}</span>
+            <button id="btn-close-insp" class="icon-btn" style="width:24px;height:24px;">✕</button>
+          </div>
+          ${hint ? `<div class="insp-hint">${escapeHtml(hint)}</div>` : ''}
+          <div class="insp-field">
+            <div class="insp-row">
+              <label class="insp-label">Etiqueta</label>
+              <label class="insp-row" style="font-size:11px;color:var(--text-dim);cursor:pointer;">
+                <input id="insp-show-lbl" type="checkbox" ${c.showLabel !== false ? 'checked' : ''} /><span>Mostrar</span>
+              </label>
+            </div>
+            <input id="insp-label" class="insp-input" type="text" value="${escapeHtml(c.label || '')}" />
+          </div>
+          <div class="insp-grid-2">
+            <div class="insp-field"><label class="insp-label">X</label><input id="insp-x" class="insp-input" type="number" value="${Math.round(c.x)}" /></div>
+            <div class="insp-field"><label class="insp-label">Y</label><input id="insp-y" class="insp-input" type="number" value="${Math.round(c.y)}" /></div>
+          </div>
+          ${c.type !== 'text' ? `
+          <div class="insp-field">
+            <div class="insp-row"><label class="insp-label">Ángulo</label><span id="val-ang" class="insp-mono">${Math.round(c.angle || 0)}°</span></div>
+            <div class="insp-grid-4">
+              ${[0, 45, 90, 135].map((a) => `<button data-ang="${a}" class="chip-btn ang-btn ${Math.round(normAngle(c.angle || 0)) === a ? 'active' : ''}">${a}°</button>`).join('')}
+            </div>
+            <input id="insp-angle-range" class="insp-range" type="range" min="0" max="359" step="1" value="${normAngle(Math.round(c.angle || 0))}" />
+          </div>` : ''}
+          ${physHtml}
+          <div class="insp-actions">
+            <button id="insp-dup" class="btn-soft">Duplicar</button>
+            <button id="insp-delete" class="btn-danger">Eliminar</button>
+          </div>
+        `;
+
+        // Eventos base del inspector (input usa renderCanvasOnly para NO destruir el control activo)
+        document.getElementById('btn-close-insp').addEventListener('click', () => rightPanel.classList.add('hidden'));
+        document.getElementById('insp-label').addEventListener('input', (e) => { c.label = e.target.value; renderCanvasOnly(); renderSimDock(); });
+        document.getElementById('insp-label').addEventListener('change', pushHistory);
+        document.getElementById('insp-show-lbl').addEventListener('change', (e) => { c.showLabel = e.target.checked; pushHistory(); renderCanvasOnly(); });
+        document.getElementById('insp-x').addEventListener('change', (e) => { c.x = Number(e.target.value); pushHistory(); renderCanvasOnly(); });
+        document.getElementById('insp-y').addEventListener('change', (e) => { c.y = Number(e.target.value); pushHistory(); renderCanvasOnly(); });
+
+        if (c.type !== 'text') {
+          document.querySelectorAll('.ang-btn').forEach((b) => b.addEventListener('click', () => {
+            c.angle = Number(b.dataset.ang);
+            if (c.type === 'galvo') c.baseAngle = c.angle;
+            pushHistory(); render();
+          }));
+          document.getElementById('insp-angle-range').addEventListener('input', (e) => {
+            c.angle = Number(e.target.value);
+            if (c.type === 'galvo') c.baseAngle = c.angle;
+            const lbl = document.getElementById('val-ang');
+            if (lbl) lbl.textContent = `${Math.round(c.angle)}°`;
+            renderCanvasOnly();
+          });
+          document.getElementById('insp-angle-range').addEventListener('change', () => { pushHistory(); renderInspector(); });
+        }
+
+        // Bindings físicos completos
+        document.getElementById('phys-on')?.addEventListener('click', () => { c.on = !c.on; pushHistory(); render(); });
+        document.getElementById('phys-nm')?.addEventListener('change', (e) => { c.wavelength = Math.max(380, Math.min(1550, Number(e.target.value) || 532)); pushHistory(); render(); });
+        document.getElementById('phys-pwr')?.addEventListener('change', (e) => { c.power = Math.max(1, Number(e.target.value) || 20); pushHistory(); renderCanvasOnly(); });
+        document.getElementById('phys-pol')?.addEventListener('change', (e) => {
+          const v = e.target.value;
+          c.pol = (v === 'unpol' || v === 'circ') ? v : Number(v);
+          pushHistory(); renderCanvasOnly();
+        });
+        document.getElementById('phys-div')?.addEventListener('input', (e) => {
+          c.divergence = Number(e.target.value);
+          const lbl = document.getElementById('val-div'); if (lbl) lbl.textContent = `${c.divergence}°`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-div')?.addEventListener('change', pushHistory);
+
+        document.querySelectorAll('.ch-toggle').forEach((b) => b.addEventListener('click', () => {
+          const i = Number(b.dataset.ch); c.channels[i].on = !c.channels[i].on; pushHistory(); render();
+        }));
+        document.querySelectorAll('.ch-nm').forEach((inp) => inp.addEventListener('change', () => {
+          const i = Number(inp.dataset.ch); c.channels[i].nm = Math.max(380, Math.min(1550, Number(inp.value) || 532)); pushHistory(); render();
+        }));
+        document.querySelectorAll('.ch-pwr').forEach((inp) => inp.addEventListener('change', () => {
+          const i = Number(inp.dataset.ch); c.channels[i].power = Math.max(1, Number(inp.value) || 20); pushHistory(); renderCanvasOnly();
+        }));
+
+        document.getElementById('phys-flip')?.addEventListener('click', () => { c.state = c.state === 'in' ? 'out' : 'in'; pushHistory(); render(); });
+        document.getElementById('phys-refl')?.addEventListener('input', (e) => {
+          c.reflectivity = Number(e.target.value);
+          const lbl = document.getElementById('val-refl'); if (lbl) lbl.textContent = `${c.reflectivity}%`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-refl')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-osc')?.addEventListener('click', () => { c.oscillate = !c.oscillate; c.baseAngle = c.angle || 135; pushHistory(); render(); });
+        document.getElementById('phys-amp')?.addEventListener('input', (e) => {
+          c.oscAmp = Number(e.target.value);
+          const lbl = document.getElementById('val-amp'); if (lbl) lbl.textContent = `${c.oscAmp}°`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-amp')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-pitch')?.addEventListener('input', (e) => {
+          c.pitch = Number(e.target.value);
+          const lbl = document.getElementById('val-pitch'); if (lbl) lbl.textContent = `${c.pitch} nm (${Math.round(1e6 / c.pitch)} l/mm)`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-pitch')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-ior')?.addEventListener('input', (e) => {
+          c.ior = Number(e.target.value);
+          const lbl = document.getElementById('val-ior'); if (lbl) lbl.textContent = c.ior.toFixed(2);
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-ior')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-r')?.addEventListener('input', (e) => {
+          c.R = Number(e.target.value);
+          const lbl = document.getElementById('val-r'); if (lbl) lbl.textContent = `${c.R}% / ${100 - c.R}%`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-r')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-dm-sp')?.addEventListener('click', () => { c.mode = 'sp'; pushHistory(); render(); });
+        document.getElementById('phys-dm-lp')?.addEventListener('click', () => { c.mode = 'lp'; pushHistory(); render(); });
+        document.getElementById('phys-cut')?.addEventListener('input', (e) => {
+          c.cutoff = Number(e.target.value);
+          const lbl = document.getElementById('val-cut'); if (lbl) lbl.textContent = `${c.cutoff} nm`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-cut')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-f')?.addEventListener('input', (e) => {
+          const v = Number(e.target.value);
+          c.focal = c.type === 'lens_div' ? -v : v;
+          const lbl = document.getElementById('val-f'); if (lbl) lbl.textContent = `${c.focal} px`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-f')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-mag')?.addEventListener('input', (e) => {
+          c.mag = Number(e.target.value);
+          const lbl = document.getElementById('val-mag'); if (lbl) lbl.textContent = `${c.mag.toFixed(1)}x`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-mag')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-axis')?.addEventListener('input', (e) => {
+          c.axis = Number(e.target.value);
+          const lbl = document.getElementById('val-axis'); if (lbl) lbl.textContent = `${c.axis}°`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-axis')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-aom-on')?.addEventListener('click', () => { c.active = !c.active; pushHistory(); render(); });
+        document.getElementById('phys-defl')?.addEventListener('input', (e) => {
+          c.deflectDeg = Number(e.target.value);
+          const lbl = document.getElementById('val-defl'); if (lbl) lbl.textContent = `${c.deflectDeg}°`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-defl')?.addEventListener('change', pushHistory);
+        document.getElementById('phys-eff')?.addEventListener('input', (e) => {
+          c.eff = Number(e.target.value);
+          const lbl = document.getElementById('val-eff'); if (lbl) lbl.textContent = `${c.eff}%`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-eff')?.addEventListener('change', pushHistory);
+
+        document.getElementById('phys-tr')?.addEventListener('input', (e) => {
+          c.trans = Number(e.target.value);
+          const lbl = document.getElementById('val-tr'); if (lbl) lbl.textContent = `${c.trans}%`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-tr')?.addEventListener('change', pushHistory);
+        document.getElementById('phys-srf')?.addEventListener('input', (e) => {
+          c.refl = Number(e.target.value);
+          const lbl = document.getElementById('val-srf'); if (lbl) lbl.textContent = `${c.refl}%`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-srf')?.addEventListener('change', pushHistory);
+        document.getElementById('phys-fluor')?.addEventListener('click', () => { c.fluor = !c.fluor; pushHistory(); render(); });
+        document.getElementById('phys-fnm')?.addEventListener('change', (e) => { c.fluorNm = Math.max(420, Math.min(1200, Number(e.target.value) || 637)); pushHistory(); renderCanvasOnly(); });
+        document.getElementById('phys-fmode')?.addEventListener('change', (e) => { c.fluorMode = e.target.value; pushHistory(); renderCanvasOnly(); });
+
+        document.getElementById('phys-ap')?.addEventListener('input', (e) => {
+          c.aperture = Number(e.target.value);
+          const lbl = document.getElementById('val-ap'); if (lbl) lbl.textContent = `${c.aperture} px`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-ap')?.addEventListener('change', pushHistory);
+
+        document.querySelectorAll('.cm-btn').forEach((b) => b.addEventListener('click', () => { c.mode = b.dataset.cm; pushHistory(); render(); }));
+        document.getElementById('phys-sh')?.addEventListener('click', () => { c.open = !c.open; pushHistory(); render(); });
+        document.getElementById('phys-fc')?.addEventListener('change', (e) => { c.center = Number(e.target.value); pushHistory(); renderCanvasOnly(); });
+        document.getElementById('phys-fbw')?.addEventListener('change', (e) => { c.bw = Number(e.target.value); pushHistory(); renderCanvasOnly(); });
+        document.getElementById('phys-od')?.addEventListener('input', (e) => {
+          c.od = Number(e.target.value);
+          const lbl = document.getElementById('val-od'); if (lbl) lbl.textContent = `${c.od.toFixed(1)} (T=${(Math.pow(10, -c.od) * 100).toFixed(1)}%)`;
+          renderCanvasOnly();
+        });
+        document.getElementById('phys-od')?.addEventListener('change', pushHistory);
+
+        document.getElementById('insp-dup').addEventListener('click', duplicateSelected);
+        document.getElementById('insp-delete').addEventListener('click', deleteSelected);
+      }
+
+      function duplicateSelected() {
+        if (!selected) return;
+        if (selected.kind === 'component') {
+          const orig = state.components.find((c) => c.id === selected.id);
+          if (!orig) return;
+          const copy = { ...deepClone(orig), id: uid('c'), x: orig.x + 30, y: orig.y + 30 };
+          state.components.push(copy);
+          selected = { kind: 'component', id: copy.id };
+        } else if (selected.kind === 'zone') {
+          const orig = state.zones.find((z) => z.id === selected.id);
+          if (!orig) return;
+          const copy = { ...deepClone(orig), id: uid('z'), x: orig.x + 30, y: orig.y + 30 };
+          state.zones.push(copy);
+          selected = { kind: 'zone', id: copy.id };
+        }
+        pushHistory(); render();
+      }
+
+      function deleteSelected() {
+        if (!selected) return;
+        if (selected.kind === 'component') state.components = state.components.filter((c) => c.id !== selected.id);
+        else if (selected.kind === 'zone') state.zones = state.zones.filter((z) => z.id !== selected.id);
+        selected = null;
+        pushHistory(); render();
+      }
+
+      // =========================================================================
+      // 12. INTERACCIÓN DE PUNTERO (PAN, DRAG, ROTATE) Y ANIMACIÓN GALVO
+      // =========================================================================
+      svg.addEventListener('pointerdown', (e) => {
+        if (e.button === 1 || spacePressed || e.button === 0) {
+          if (e.button === 0 && !spacePressed) { selected = null; render(); }
+          dragState = { kind: 'pan', startClientX: e.clientX, startClientY: e.clientY, origCamX: cam.x, origCamY: cam.y };
+          svg.classList.add('panning-active');
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        const pt = getWorldPoint(e);
+        coordsBadge.textContent = `X: ${Math.round(pt.x)}, Y: ${Math.round(pt.y)}`;
+        if (!dragState) return;
+
+        if (dragState.kind === 'pan') {
+          const r = svg.getBoundingClientRect();
+          cam.x = dragState.origCamX - ((e.clientX - dragState.startClientX) / r.width) * cam.w;
+          cam.y = dragState.origCamY - ((e.clientY - dragState.startClientY) / r.height) * cam.h;
+          applyCamera();
+        } else if (dragState.kind === 'component') {
+          const c = state.components.find((x) => x.id === dragState.id);
+          if (!c) return;
+          const nx = snapVal(dragState.origX + (pt.x - dragState.startX), e.shiftKey);
+          const ny = snapVal(dragState.origY + (pt.y - dragState.startY), e.shiftKey);
+          if (nx !== c.x || ny !== c.y) {
+            c.x = nx; c.y = ny; dragState.moved = true;
+            const ix = document.getElementById('insp-x'); if (ix) ix.value = Math.round(c.x);
+            const iy = document.getElementById('insp-y'); if (iy) iy.value = Math.round(c.y);
+            renderCanvasOnly();
+          }
+        } else if (dragState.kind === 'rotate') {
+          const c = state.components.find((x) => x.id === dragState.id);
+          if (!c) return;
+          let ang = normAngle(rad2deg(Math.atan2(pt.y - c.y, pt.x - c.x)));
+          if (snapEnabled && !e.shiftKey) ang = Math.round(ang / 5) * 5;
+          else ang = Math.round(ang);
+          c.angle = ang;
+          if (c.type === 'galvo') c.baseAngle = ang;
+          dragState.moved = true;
+          const rng = document.getElementById('insp-angle-range'); if (rng) rng.value = normAngle(Math.round(ang));
+          const lbl = document.getElementById('val-ang'); if (lbl) lbl.textContent = `${Math.round(ang)}°`;
+          renderCanvasOnly();
+        } else if (dragState.kind === 'label') {
+          const c = state.components.find((x) => x.id === dragState.id);
+          if (!c) return;
+          c.labelDx = Math.round(dragState.origX + (pt.x - dragState.startX));
+          c.labelDy = Math.round(dragState.origY + (pt.y - dragState.startY));
+          dragState.moved = true;
+          renderCanvasOnly();
+        } else if (dragState.kind === 'zone') {
+          const z = state.zones.find((x) => x.id === dragState.id);
+          if (!z) return;
+          z.x = snapVal(dragState.origX + (pt.x - dragState.startX), e.shiftKey);
+          z.y = snapVal(dragState.origY + (pt.y - dragState.startY), e.shiftKey);
+          dragState.moved = true;
+          renderCanvasOnly();
+        } else if (dragState.kind === 'zone-resize') {
+          const z = state.zones.find((x) => x.id === dragState.id);
+          if (!z) return;
+          z.w = Math.max(80, snapVal(pt.x - z.x, e.shiftKey));
+          z.h = Math.max(60, snapVal(pt.y - z.y, e.shiftKey));
+          dragState.moved = true;
+          renderCanvasOnly();
+        }
+      });
+
+      // IMPORTANTE: Solo actuar cuando había un drag activo (no destruir botones del DOM en clicks normales)
+      window.addEventListener('pointerup', () => {
+        if (!dragState) return;
+        const wasMoved = dragState.moved;
+        const wasRotate = dragState.kind === 'rotate';
+        dragState = null;
+        svg.classList.remove('panning-active');
+        if (wasMoved) pushHistory();
+        if (wasMoved || wasRotate) render();
+      });
+
+      svg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoomAt(e.deltaY < 0 ? 0.88 : 1.13, e.clientX, e.clientY);
+      }, { passive: false });
+
+      // Bucle de animación para espejos Galvo oscilantes (solo re-renderiza el lienzo, sin tocar controles)
+      function animLoop(ts) {
+        let needsRender = false;
+        for (const c of state.components) {
+          if (c.type === 'galvo' && c.oscillate) {
+            c.angle = (c.baseAngle ?? 135) + Math.sin(ts * 0.003) * (c.oscAmp || 12);
+            needsRender = true;
+          }
+        }
+        if (needsRender) renderCanvasOnly();
+        requestAnimationFrame(animLoop);
+      }
+
+      // =========================================================================
+      // 13. CONTROLES DE BARRA SUPERIOR Y ATAJOS DE TECLADO
+      // =========================================================================
+      const btnBundle1 = document.getElementById('btn-bundle-1');
+      const btnBundle3 = document.getElementById('btn-bundle-3');
+      const btnFlow = document.getElementById('btn-toggle-flow');
+      const btnSep = document.getElementById('btn-toggle-sep');
+      const btnBadges = document.getElementById('btn-toggle-badges');
+
+      function syncSimButtons() {
+        btnBundle1.classList.toggle('active', state.sim.bundle !== 3);
+        btnBundle3.classList.toggle('active', state.sim.bundle === 3);
+        btnFlow.classList.toggle('active-toggle', state.sim.flow);
+        btnSep.classList.toggle('active-toggle', state.sim.separateLambda);
+        btnBadges.classList.toggle('active-toggle', state.sim.showBadges);
+      }
+
+      btnBundle1.addEventListener('click', () => { state.sim.bundle = 1; syncSimButtons(); pushHistory(); render(); });
+      btnBundle3.addEventListener('click', () => { state.sim.bundle = 3; syncSimButtons(); pushHistory(); render(); });
+      btnFlow.addEventListener('click', () => { state.sim.flow = !state.sim.flow; syncSimButtons(); scheduleAutoSave(); renderCanvasOnly(); });
+      btnSep.addEventListener('click', () => { state.sim.separateLambda = !state.sim.separateLambda; syncSimButtons(); scheduleAutoSave(); renderCanvasOnly(); });
+      btnBadges.addEventListener('click', () => { state.sim.showBadges = !state.sim.showBadges; syncSimButtons(); scheduleAutoSave(); renderCanvasOnly(); });
+
+      document.getElementById('btn-toggle-left').addEventListener('click', () => { leftPanel.classList.toggle('hidden'); setTimeout(fitToView, 30); });
+      document.getElementById('btn-toggle-right').addEventListener('click', () => rightPanel.classList.toggle('hidden'));
+      document.getElementById('float-fit').addEventListener('click', fitToView);
+      document.getElementById('float-zoom-in').addEventListener('click', () => zoomCenter(0.84));
+      document.getElementById('float-zoom-out').addEventListener('click', () => zoomCenter(1.18));
+
+      const floatGrid = document.getElementById('float-grid');
+      const floatSnap = document.getElementById('float-snap');
+      floatGrid.addEventListener('click', () => { showGrid = !showGrid; floatGrid.classList.toggle('active', showGrid); renderCanvasOnly(); });
+      floatSnap.addEventListener('click', () => { snapEnabled = !snapEnabled; floatSnap.classList.toggle('active', snapEnabled); });
+
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+
+      document.getElementById('btn-new-empty').addEventListener('click', () => {
+        state = { sim: { ...state.sim }, zones: [], components: [] };
+        selected = null; pushHistory(); render(); fitToView();
+        showToast('Lienzo vacío listo');
+      });
+
+      document.getElementById('btn-restore-orig').addEventListener('click', () => {
+        state = getInitialState();
+        syncSimButtons();
+        selected = null; pushHistory(); render(); fitToView();
+        showToast('Circuito original restaurado');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.code === 'Space' && !spacePressed) {
+          e.preventDefault(); spacePressed = true; svg.classList.add('panning-cursor');
+        } else if (e.key === 'Escape') {
+          selected = null; render();
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (selected) { e.preventDefault(); deleteSelected(); }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault(); if (e.shiftKey) redo(); else undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault(); redo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          e.preventDefault(); duplicateSelected();
+        } else if (e.key.toLowerCase() === 'f') {
+          e.preventDefault(); fitToView();
+        } else if (e.key.toLowerCase() === 'r' && selected && selected.kind === 'component') {
+          e.preventDefault();
+          const c = state.components.find((x) => x.id === selected.id);
+          if (c && c.type !== 'text') {
+            c.angle = normAngle((c.angle || 0) + 45);
+            if (c.type === 'galvo') c.baseAngle = c.angle;
+            pushHistory(); render();
+          }
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') { spacePressed = false; svg.classList.remove('panning-cursor'); }
+      });
+
+      // =========================================================================
+      // 14. EXPORTACIÓN (INDEX.HTML, SVG EN CAPAS, PNG 3x, JSON)
+      // =========================================================================
+      const exportDropdown = document.getElementById('export-dropdown');
+      document.getElementById('btn-export-menu').addEventListener('click', (e) => {
+        e.stopPropagation(); exportDropdown.classList.toggle('hidden');
+      });
+      exportDropdown.addEventListener('click', (e) => e.stopPropagation());
+      window.addEventListener('click', () => exportDropdown.classList.add('hidden'));
+
+      document.querySelectorAll('#export-theme-row .exp-th-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          exportTheme = btn.dataset.exptheme;
+          document.querySelectorAll('#export-theme-row .exp-th-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      function buildCleanSvg(expMode = exportTheme) {
+        const b = getCircuitBounds(60);
+        const inkTheme = expMode === 'dark' ? 'dark' : 'light';
+        const tc = getThemeColors(inkTheme);
+        const exp = elSvg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${b.x} ${b.y} ${b.w} ${b.h}`, width: b.w, height: b.h });
+
+        if (expMode !== 'transparent') {
+          exp.appendChild(elSvg('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: expMode === 'dark' ? '#070b14' : '#ffffff' }));
+        }
+
+        const gZ = elSvg('g', { id: 'layer-zones' });
+        for (const z of state.zones) {
+          gZ.appendChild(elSvg('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 10, fill: z.bg || '#1e3a8a', 'fill-opacity': 0.2, stroke: z.border || tc.inkSoft, 'stroke-width': 1.5, 'stroke-dasharray': '7 5' }));
+          const t = elSvg('text', { x: z.x + 12, y: z.y + 20, 'font-family': 'system-ui, Arial, sans-serif', 'font-size': 12, 'font-weight': 600, fill: z.border || tc.inkSoft });
+          t.textContent = z.title || '';
+          gZ.appendChild(t);
+        }
+        exp.appendChild(gZ);
+
+        const gR = elSvg('g', { id: 'layer-rays' });
+        renderTracedRays(gR, inkTheme, true);
+        exp.appendChild(gR);
+
+        const gC = elSvg('g', { id: 'layer-components' });
+        for (const c of state.components) {
+          if (c.type === 'text') continue;
+          const cg = elSvg('g', { transform: `translate(${c.x}, ${c.y}) rotate(${c.angle || 0})` });
+          cg.appendChild(buildSymbolGeometry(c, inkTheme));
+          gC.appendChild(cg);
+        }
+        exp.appendChild(gC);
+
+        const gL = elSvg('g', { id: 'layer-labels' });
+        for (const c of state.components) {
+          if (!c.label || c.showLabel === false) continue;
+          const t = elSvg('text', {
+            x: c.x + (c.labelDx || 0), y: c.y + (c.labelDy || 0),
+            'text-anchor': 'middle', 'dominant-baseline': 'middle',
+            'font-family': 'system-ui, Arial, sans-serif',
+            'font-size': c.type === 'text' ? 14 : 12.5,
+            'font-weight': c.type === 'text' ? 500 : 600,
+            fill: tc.ink
+          });
+          t.textContent = c.label;
+          gL.appendChild(t);
+        }
+        exp.appendChild(gL);
+
+        return { svgStr: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(exp), bounds: b };
+      }
+
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      document.getElementById('act-export-html').addEventListener('click', () => {
+        downloadFile(PRISTINE_INDEX_HTML, 'index.html', 'text/html;charset=utf-8');
+        exportDropdown.classList.add('hidden');
+        showToast('index.html descargado (listo para GitHub Pages)');
+      });
+
+      document.getElementById('act-export-svg').addEventListener('click', () => {
+        downloadFile(buildCleanSvg(exportTheme).svgStr, `simulador_optico_${exportTheme}.svg`, 'image/svg+xml;charset=utf-8');
+        exportDropdown.classList.add('hidden');
+        showToast('SVG vectorial descargado');
+      });
+
+      document.getElementById('act-copy-svg').addEventListener('click', async () => {
+        const svgStr = buildCleanSvg(exportTheme).svgStr;
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(svgStr); copied = true; } catch (_) {}
+        }
+        if (!copied) {
+          const ta = document.createElement('textarea');
+          ta.value = svgStr;
+          ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { copied = document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+        }
+        showToast(copied ? 'SVG copiado al portapapeles' : 'No se pudo copiar');
+        exportDropdown.classList.add('hidden');
+      });
+
+      document.getElementById('act-export-png').addEventListener('click', () => {
+        const { svgStr, bounds } = buildCleanSvg(exportTheme);
+        const maxDim = Math.max(bounds.w, bounds.h, 1);
+        const scale = Math.min(3, Math.max(1, 8192 / maxDim));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bounds.w * scale);
+        canvas.height = Math.round(bounds.h * scale);
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast('Error al rasterizar PNG');
+        };
+        img.onload = () => {
+          if (exportTheme !== 'transparent') {
+            ctx.fillStyle = exportTheme === 'dark' ? '#070b14' : '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          canvas.toBlob((blob) => {
+            if (!blob) { showToast('Error al generar PNG'); return; }
+            const u = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = u; a.download = `simulador_optico_${exportTheme}.png`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(u), 1000);
+            showToast('PNG descargado');
+          }, 'image/png');
+        };
+        img.src = url;
+        exportDropdown.classList.add('hidden');
+      });
+
+      document.getElementById('act-save-json').addEventListener('click', () => {
+        downloadFile(JSON.stringify(state, null, 2), 'circuito_optico.json', 'application/json');
+        exportDropdown.classList.add('hidden');
+        showToast('Proyecto JSON guardado');
+      });
+
+      const inputLoadJson = document.getElementById('input-load-json');
+      document.getElementById('act-load-json').addEventListener('click', () => {
+        exportDropdown.classList.add('hidden'); inputLoadJson.click();
+      });
+      inputLoadJson.addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            if (Array.isArray(p.components)) {
+              state = { sim: { bundle: 1, flow: true, separateLambda: true, showBadges: true, ...(p.sim || {}) }, zones: p.zones || [], components: p.components };
+              syncSimButtons(); selected = null; pushHistory(); render(); fitToView();
+              showToast('Proyecto cargado');
+            }
+          } catch (_) { showToast('Archivo JSON inválido'); }
+        };
+        r.readAsText(f);
+        inputLoadJson.value = '';
+      });
+
+      // =========================================================================
+      // 15. INICIALIZACIÓN
+      // =========================================================================
+      renderPalette();
+      syncSimButtons();
+      initTheme();
+      pushHistory();
+      window.addEventListener('load', fitToView);
+      window.addEventListener('resize', fitToView);
+      setTimeout(fitToView, 60);
+      requestAnimationFrame(animLoop);
+    })();
+  </script>
+</body>
+</html>
